@@ -50,26 +50,32 @@
 
             <!-- One block per day; the color class matches the day's markers and route on the map -->
             <div th:each="entry : ${itemsByDay}" class="tp-day"
-                 th:classappend="${'tp-color-' + ((entry.key - 1) % 7)}">
+                 th:classappend="${'tp-color-' + ((entry.key - 1) % 7)}"
+                 th:attr="data-day=${entry.key}, data-next-order=${nextOrderByDay.get(entry.key)}">
                 <div class="tp-day-header">
                     <span class="tp-day-title" th:text="${'Day ' + entry.key}">Day 1</span>
                     <span class="tp-day-route" th:id="${'route-day-' + entry.key}"></span>
                 </div>
-                <!-- data-* attributes are read by plan-map.js to draw the markers -->
-                <div th:each="item : ${entry.value}" class="tp-stop-row plan-item"
-                     th:data-name="${item.name}" th:data-lat="${item.latitude}" th:data-lon="${item.longitude}"
-                     th:data-day="${item.dayNumber}" th:data-order="${item.orderIndex}">
-                    <span class="tp-stop" th:text="${item.orderIndex}">1</span>
-                    <div class="flex-grow-1">
-                        <div th:text="${item.name}">Place</div>
-                        <div class="small text-muted" th:if="${item.note}" th:text="${item.note}">Note</div>
+                <div class="tp-day-items">
+                    <div th:each="item : ${entry.value}" class="tp-stop-row plan-item"
+                         th:attr="draggable=${canModify}, data-item-id=${item.id}"
+                         th:data-name="${item.name}" th:data-lat="${item.latitude}" th:data-lon="${item.longitude}"
+                         th:data-day="${item.dayNumber}" th:data-order="${item.orderIndex}">
+                        <span class="tp-stop" th:text="${item.orderIndex}">1</span>
+                        <div class="flex-grow-1">
+                            <div th:text="${item.name}">Place</div>
+                            <div class="small text-muted" th:if="${item.note}" th:text="${item.note}">Note</div>
+                        </div>
+                        <form th:if="${canModify}" th:action="@{/plans/{id}/items/{itemId}/delete(id=${plan.id}, itemId=${item.id})}"
+                              method="post" class="m-0">
+                            <button class="btn btn-link btn-sm text-danger p-0" type="submit">Remove</button>
+                        </form>
                     </div>
-                    <form th:if="${canModify}" th:action="@{/plans/{id}/items/{itemId}/delete(id=${plan.id}, itemId=${item.id})}"
-                          method="post" class="m-0">
-                        <button class="btn btn-link btn-sm text-danger p-0" type="submit">Remove</button>
-                    </form>
+                    <div th:if="${#lists.isEmpty(entry.value)}" class="tp-stop-row small text-muted tp-empty-day">
+                        No places for this day yet.
+                    </div>
                 </div>
-                <div th:if="${#lists.isEmpty(entry.value)}" class="tp-stop-row small text-muted">No places for this day yet.</div>
+                <div th:if="${canModify}" class="tp-day-dropzone mx-2 mb-2"></div>
             </div>
 
             <div class="card card-body" id="add-item" th:if="${canModify}">

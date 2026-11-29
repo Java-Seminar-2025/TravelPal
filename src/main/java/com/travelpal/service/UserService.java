@@ -12,6 +12,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.NoSuchElementException;
 
 /**
  * Registers new users and loads users for Spring Security's login.
@@ -55,5 +57,19 @@ public class UserService implements UserDetailsService {
                 .password(user.getPasswordHash())
                 .roles(user.getRole().name())
                 .build();
+    }
+
+    public boolean userExists(String usernameOrEmail) {
+        if (usernameOrEmail == null || usernameOrEmail.isBlank()) {
+            return false;
+        }
+        String normalized = usernameOrEmail.trim().toLowerCase(Locale.ROOT);
+        return userRepository.existsByUsername(usernameOrEmail.trim())
+                || userRepository.existsByEmail(normalized);
+    }
+
+    public User getRequiredUser(String username) {
+        return userRepository.findByUsername(username.trim())
+                .orElseThrow(() -> new NoSuchElementException("User not found: " + username));
     }
 }

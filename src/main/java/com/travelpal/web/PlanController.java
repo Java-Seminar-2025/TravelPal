@@ -5,6 +5,7 @@ import com.travelpal.entity.PlanItem;
 import com.travelpal.service.PlanService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -63,7 +64,8 @@ public class PlanController {
         Plan plan = planService.getPlanDetail(id, principal.getName());
         if (!model.containsAttribute("itemForm")) {
             PlanItemForm itemForm = new PlanItemForm();
-            itemForm.setOrderIndex(plan.getPlanItems().size() + 1);
+            itemForm.setDayNumber(1);
+            itemForm.setOrderIndex(nextOrderByDay(plan).getOrDefault(1, 1));
             model.addAttribute("itemForm", itemForm);
         }
         return showDetail(plan, principal, model);
@@ -142,6 +144,7 @@ public class PlanController {
         model.addAttribute("plan", plan);
         model.addAttribute("canModify", planService.canModify(plan, principal.getName()));
         model.addAttribute("itemsByDay", itemsByDay(plan));
+        model.addAttribute("nextOrderByDay", nextOrderByDay(plan));
         return "plans/detail";
     }
 
@@ -153,5 +156,28 @@ public class PlanController {
         }
         plan.getPlanItems().forEach(item -> days.computeIfAbsent(item.getDayNumber(), d -> new ArrayList<>()).add(item));
         return days;
+    }
+
+    private Map<Integer, Integer> nextOrderByDay(Plan plan) {
+        Map<Integer, Integer> nextOrder = new TreeMap<>();
+        for (int day = 1; day <= plan.getDays(); day++) {
+            final int targetDay = day;
+            int maxOrder = plan.getPlanItems().stream()
+                    .filter(item -> item.getDayNumber() == targetDay)
+                    .mapToInt(PlanItem::getOrderIndex)
+                    .max()
+                    .orElse(0);
+            nextOrder.put(targetDay, maxOrder + 1);
+        }
+        return nextOrder;
+    }
+
+    @PostMapping("/{id}/items/reorder")
+    @ResponseBody
+    public ResponseEntity<Void> reorderItems(@PathVariable UUID id,
+                                             @RequestBody List<PlanService.ReorderItemRequest> updates,
+                                             Principal principal) {
+        planService.reorderItems(id, updates, principal.getName());
+        return ResponseEntity.ok().build();
     }
 }

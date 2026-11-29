@@ -173,6 +173,208 @@
         document.getElementById('picked-coords').textContent = `📍 ${lat.toFixed(5)}, ${lon.toFixed(5)}`;
     }
 
+    //Synchronizing event order with day changes
+    const dayInput = document.getElementById('dayNumber');
+    const orderInput = document.getElementById('orderIndex');
+
+    function syncOrderForDay() {
+        if (!dayInput || !orderInput) {
+            return;
+        }
+        const day = Number(dayInput.value);
+        const dayCard = document.querySelector(`.tp-day[data-day="${day}"]`);
+        if (dayCard && dayCard.dataset.nextOrder) {
+            orderInput.value = dayCard.dataset.nextOrder;
+        } else {
+            orderInput.value = 1;
+        }
+    }
+
+    if (dayInput) {
+        dayInput.addEventListener('change', syncOrderForDay);
+        dayInput.addEventListener('input', syncOrderForDay);
+    }
+
+    if (canModify) {
+        let draggedItem = null;
+        let dropTargetRow = null;
+        let insertAfter = false;
+
+        const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
+
+        function clearDropIndicators() {
+            document.querySelectorAll('.plan-item').forEach(el => {
+                el.classList.remove('drop-above', 'drop-below');
+            });
+            document.querySelectorAll('.tp-day.drag-over').forEach(d => {
+                d.classList.remove('drag-over');
+            });
+        }
+
+        function bindDraggableRow(row) {
+            row.addEventListener('dragstart', e => {
+                draggedItem = row;
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', row.dataset.itemId || '');
+                requestAnimationFrame(() => row.classList.add('dragging'));
+            });
+
+            row.addEventListener('dragend', () => {
+                row.classList.remove('dragging');
+                clearDropIndicators();
+                draggedItem = null;
+                dropTargetRow = null;
+                insertAfter = false;
+            });
+
+            row.addEventListener('dragover', e => {
+                if (!draggedItem || draggedItem === row) {
+                    return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+
+                const dayCard = row.closest('.tp-day');
+                if (dayCard) {
+                    dayCard.classList.add('drag-over');
+                }
+
+                const rect = row.getBoundingClientRect();
+                const midpoint = rect.top + rect.height / 2;
+                insertAfter = e.clientY > midpoint;
+                dropTargetRow = row;
+
+                document.querySelectorAll('.plan-item').forEach(el => {
+                    el.classList.remove('drop-above', 'drop-below');
+                });
+                row.classList.toggle('drop-below', insertAfter);
+                row.classList.toggle('drop-above', !insertAfter);
+            });
+
+            row.addEventListener('drop', async e => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!draggedItem || draggedItem === row) {
+                    return;
+                }
+
+                const targetContainer = row.closest('.tp-day-items');
+                if (!targetContainer) {
+                    return;
+                }
+
+                if (insertAfter) {
+                    row.after(draggedItem);
+                } else {
+                    row.before(draggedItem);
+                }
+
+                clearDropIndicators();
+                await persistOrderForPlan();
+            });
+        }
+
+        document.querySelectorAll('.plan-item[draggable="true"]').forEach(bindDraggableRow);
+
+        document.querySelectorAll('.tp-day').forEach(dayCard => {
+            const itemsContainer = dayCard.querySelector('.tp-day-items');
+
+            dayCard.addEventListener('dragover', e => {
+                if (!draggedItem) {
+                    return;
+                }
+                e.preventDefault();
+                dayCard.classList.add('drag-over');
+
+                // Ako smo iznad praznog prostora ili dropzone-a, brišemo linije s redova
+                if (!e.target.closest('.plan-item')) {
+                    document.querySelectorAll('.plan-item').forEach(el => {
+                        el.classList.remove('drop-above', 'drop-below');
+                    });
+                    dropTargetRow = null;
+                }
+            });
+
+            dayCard.addEventListener('dragleave', e => {
+                if (!dayCard.contains(e.relatedTarget)) {
+                    dayCard.classList.remove('drag-over');
+                    dayCard.querySelectorAll('.plan-item').forEach(el => {
+                        el.classList.remove('drop-above', 'drop-below');
+                    });
+                }
+            });
+
+            dayCard.addEventListener('drop', async e => {
+                e.preventDefault();
+                if (!draggedItem || !itemsContainer) {
+                    return;
+                }
+                if (e.target.closest('.plan-item')) {
+                    return;
+                }
+
+                itemsContainer.appendChild(draggedItem);
+                clearDropIndicators();
+                await persistOrderForPlan();
+            });
+        });
+
+        async function persistOrderForPlan() {
+            const updates = [];
+            document.querySelectorAll('.tp-day').forEach(dayCard => {
+                const dayNumber = Number(dayCard.dataset.day);
+                const itemsContainer = dayCard.querySelector('.tp-day-items');
+                const rows = itemsContainer ? [...itemsContainer.querySelectorAll('.plan-item')] : [];
+
+                rows.forEach((row, index) => {
+                    const newOrder = index + 1;
+                    row.dataset.day = String(dayNumber);
+                    row.dataset.order = String(newOrder);
+                    const badge = row.querySelector('.tp-stop');
+                    if (badge) {
+                        badge.textContent = String(newOrder);
+                    }
+                    updates.push({
+                        itemId: row.dataset.itemId,
+                        dayNumber,
+                        orderIndex: newOrder
+                    });
+                });
+
+                if (itemsContainer) {
+                    const existingEmpty = itemsContainer.querySelector('.tp-empty-day');
+                    if (rows.length === 0 && !existingEmpty) {
+                        const div = document.createElement('div');
+                        div.className = 'tp-stop-row small text-muted tp-empty-day';
+                        div.textContent = 'No places for this day yet.';
+                        itemsContainer.appendChild(div);
+                    } else if (rows.length > 0 && existingEmpty) {
+                        existingEmpty.remove();
+                    }
+                }
+            });
+
+            const planId = window.location.pathname.split('/plans/')[1]?.split('/')[0];
+            if (!planId) {
+                return;
+            }
+            const headers = {'Content-Type': 'application/json'};
+            if (csrfToken) {
+                headers[csrfHeader] = csrfToken;
+            }
+            const response = await fetch(`/plans/${planId}/items/reorder`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(updates)
+            });
+            if (response.ok) {
+                syncOrderForDay();
+                window.location.reload();
+            }
+        }
+    }
+
     // Popup with a title, a grey subtitle and an "Add to plan" button (built as DOM elements, so names can't inject HTML).
     function popup(title, subtitle, onAdd) {
         const box = document.createElement('div');

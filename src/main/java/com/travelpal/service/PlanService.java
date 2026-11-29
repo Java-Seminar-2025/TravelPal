@@ -12,10 +12,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
-import java.util.List;
-import java.util.NoSuchElementException;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Travel plans. Ownership rules:
@@ -132,6 +131,31 @@ public class PlanService {
         boolean removed = plan.getPlanItems().removeIf(item -> item.getId().equals(itemId));
         if (!removed) {
             throw new NoSuchElementException("Item " + itemId + " is not part of plan " + planId);
+        }
+    }
+
+    public record ReorderItemRequest(UUID itemId, int dayNumber, int orderIndex) {}
+
+    @Transactional
+    public void reorderItems(UUID planId, List<ReorderItemRequest> updates, String username) {
+        Plan plan = getModifiablePlan(planId, username);
+
+        Map<UUID, PlanItem> itemMap = plan.getPlanItems().stream()
+                .collect(Collectors.toMap(PlanItem::getId, Function.identity()));
+
+        for (ReorderItemRequest req : updates) {
+            if (req.dayNumber() < 1 || req.dayNumber() > plan.getDays()) {
+                throw new IllegalArgumentException("Invalid day number: " + req.dayNumber());
+            }
+            if (req.orderIndex() < 0) {
+                throw new IllegalArgumentException("Order index cannot be negative");
+            }
+            PlanItem item = itemMap.get(req.itemId());
+            if (item == null) {
+                throw new NoSuchElementException("Item " + req.itemId() + " is not part of plan " + planId);
+            }
+            item.setDayNumber(req.dayNumber());
+            item.setOrderIndex(req.orderIndex());
         }
     }
 

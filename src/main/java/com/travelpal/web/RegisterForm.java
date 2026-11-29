@@ -9,20 +9,24 @@ import lombok.Data;
 @Data
 public class RegisterForm {
 
-    @NotBlank
-    @Size(min = 3, max = 50)
-    @Pattern(regexp = "[A-Za-z0-9._-]*", message = "only letters, numbers, dots, dashes and underscores")
+    @NotBlank(message = "Username is required")
+    @Size(min = 3, max = 50, message = "Username must be between 3 and 50 characters")
+    @Pattern(regexp = "[A-Za-z0-9._-]+", message = "Only letters, numbers, dots, dashes and underscores")
     private String username;
 
-    @NotBlank
-    @Email
+    @NotBlank(message = "Email is required")
+    @Email(message = "Please enter a valid email address")
+    @Pattern(
+            regexp = "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$",
+            message = "Please enter a valid email address with a domain"
+    )
     @Size(max = 255)
     private String email;
 
-    @NotBlank
-    @Size(min = 8, max = 100)
+    @NotBlank(message = "Password is required")
+    @Size(min = 8, max = 100, message = "Password must be at least 8 characters")
     private String password;
 
-    @NotBlank
+    @NotBlank(message = "Please repeat your password")
     private String confirmPassword;
 }

@@ -54,3 +54,61 @@
     border: 2px solid #fff;
     box-shadow: 0 1px 4px rgba(0, 0, 0, .45);
 }
+
+.plan-item[draggable="true"] {
+    cursor: grab;
+    position: relative;
+    transition: background-color .15s ease, box-shadow .15s ease;
+}
+
+.plan-item[draggable="true"]:hover {
+    background-color: #f8f9fa;
+    box-shadow: inset 3px 0 0 var(--day);
+}
+
+.plan-item[draggable="true"]:active {
+    cursor: grabbing;
+}
+
+.plan-item.dragging {
+    opacity: 0.45;
+    background-color: #eef2ff;
+}
+
+.tp-day.drag-over {
+    background-color: #fcfcfd;
+}
+
+/* Isprekidana linija koja pokazuje točno mjesto ispuštanja */
+.plan-item.drop-above::before,
+.plan-item.drop-below::after {
+    content: "";
+    position: absolute;
+    left: .5rem;
+    right: .5rem;
+    height: 0;
+    border-top: 2px dashed var(--day);
+    pointer-events: none;
+    z-index: 5;
+}
+
+.plan-item.drop-above::before {
+    top: -1px;
+}
+
+.plan-item.drop-below::after {
+    bottom: -1px;
+}
+
+/* Zona na dnu dana kad nema itema ili kad želiš spustiti na sam kraj */
+.tp-day-dropzone {
+    min-height: 28px;
+    border: 1px dashed transparent;
+    border-radius: .35rem;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+
+.tp-day.drag-over .tp-day-dropzone {
+    border-color: var(--day);
+    background-color: rgba(37, 99, 235, 0.04);
+}
