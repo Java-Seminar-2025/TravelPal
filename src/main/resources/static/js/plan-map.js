@@ -112,6 +112,163 @@
         }
     }
 
+    // 4. Live location tracking (~7s interval) + nearest stop distance.
+    const UPDATE_INTERVAL_MS = 7000;
+    let watchId = null;
+    let lastLocationUpdate = 0;
+    let userMarker = null;
+    let accuracyCircle = null;
+    let trackingBtn = null;
+
+    if (navigator.geolocation) {
+        const TrackingControl = L.Control.extend({
+            options: { position: 'topright' },
+            onAdd() {
+                const btn = L.DomUtil.create('button', 'btn btn-sm btn-light border shadow-sm');
+                btn.type = 'button';
+                btn.textContent = '📍 My location';
+                btn.title = 'Track current location (~7s)';
+                trackingBtn = btn;
+
+                L.DomEvent.disableClickPropagation(btn);
+                btn.addEventListener('click', () => {
+                    if (watchId !== null) {
+                        stopTracking();
+                    } else {
+                        startTracking();
+                    }
+                });
+                return btn;
+            }
+        });
+        map.addControl(new TrackingControl());
+    }
+
+    function startTracking() {
+        if (trackingBtn) {
+            trackingBtn.classList.remove('btn-light');
+            trackingBtn.classList.add('btn-primary');
+            trackingBtn.textContent = '📍 Tracking…';
+        }
+        lastLocationUpdate = 0;
+        setStatus('Requesting your location…');
+
+        watchId = navigator.geolocation.watchPosition(
+            pos => {
+                const now = Date.now();
+                if (now - lastLocationUpdate < UPDATE_INTERVAL_MS) {
+                    return;
+                }
+                const isFirstFix = lastLocationUpdate === 0;
+                lastLocationUpdate = now;
+
+                const lat = pos.coords.latitude;
+                const lon = pos.coords.longitude;
+                const accuracy = pos.coords.accuracy || 20;
+
+                if (!userMarker) {
+                    userMarker = L.circleMarker([lat, lon], {
+                        radius: 8,
+                        color: '#ffffff',
+                        weight: 2,
+                        fillColor: '#0d6efd',
+                        fillOpacity: 1,
+                        zIndexOffset: 1100
+                    }).addTo(map);
+
+                    accuracyCircle = L.circle([lat, lon], {
+                        radius: accuracy,
+                        color: '#0d6efd',
+                        weight: 1,
+                        fillColor: '#0d6efd',
+                        fillOpacity: 0.12
+                    }).addTo(map);
+                } else {
+                    userMarker.setLatLng([lat, lon]);
+                    accuracyCircle.setLatLng([lat, lon]).setRadius(accuracy);
+                }
+
+                if (isFirstFix) {
+                    map.setView([lat, lon], Math.max(map.getZoom(), 15));
+                }
+
+                updateNearestStopDistance(lat, lon);
+            },
+            err => {
+                setStatus('Location unavailable (' + err.message + ').');
+                stopTracking();
+            },
+            {
+                enableHighAccuracy: true,
+                maximumAge: 5000,
+                timeout: 10000
+            }
+        );
+    }
+
+    function stopTracking() {
+        if (watchId !== null) {
+            navigator.geolocation.clearWatch(watchId);
+            watchId = null;
+        }
+        clearNearestStopHighlight();
+        if (trackingBtn) {
+            trackingBtn.classList.remove('btn-primary');
+            trackingBtn.classList.add('btn-light');
+            trackingBtn.textContent = '📍 My location';
+        }
+    }
+
+    function updateNearestStopDistance(userLat, userLon) {
+        if (!stops.length) {
+            if (userMarker) {
+                userMarker.bindTooltip('You are here');
+            }
+            setStatus('Location updated. This plan has no stops yet.');
+            return;
+        }
+
+        let nearest = null;
+        let minMeters = Infinity;
+
+        for (const stop of stops) {
+            const dist = map.distance([userLat, userLon], [stop.lat, stop.lon]);
+            if (dist < minMeters) {
+                minMeters = dist;
+                nearest = stop;
+            }
+        }
+
+        highlightNearestStop(nearest);
+        const formattedDist = formatDistance(minMeters);
+        const nearestLabel = `Day ${nearest.day} · ${nearest.order}. ${nearest.name}`;
+
+        if (userMarker) {
+            userMarker.bindTooltip(`You are here · ${formattedDist} from ${escapeHtml(nearestLabel)}`);
+        }
+        setStatus(`Nearest stop: ${nearestLabel} (${formattedDist} away).`);
+    }
+
+    function highlightNearestStop(targetStop) {
+        clearNearestStopHighlight();
+        if (targetStop && targetStop.element) {
+            targetStop.element.classList.add('bg-light', 'border-start', 'border-primary', 'border-3');
+        }
+    }
+
+    function clearNearestStopHighlight() {
+        document.querySelectorAll('.plan-item').forEach(row => {
+            row.classList.remove('bg-light', 'border-start', 'border-primary', 'border-3');
+        });
+    }
+
+    function formatDistance(meters) {
+        if (meters < 1000) {
+            return `${Math.round(meters)} m`;
+        }
+        return `${(meters / 1000).toFixed(2)} km`;
+    }
+
     // Walking route for each day with 2+ stops, requested one day after another (the router asks for light use).
     // The distance and time go into that day's header in the plan list. A failed day is simply skipped.
     async function drawWalkingRoutes() {
