@@ -5,7 +5,7 @@
 // - Orange dots (owner/admin only): attractions found by GET /api/attractions?city=...
 // - Clicking an orange dot or any spot on the map fills the "Add a place" form.
 // Day colors come from css/plan.css, so the map and the plan list always match.
-// Your live location is in plan-location.js (loaded after this file).
+// Your live location, demo mode and check-ins are in plan-location.js (loaded after this file).
 (function () {
     const mapEl = document.getElementById('map');
     if (!mapEl || !window.L) {
@@ -36,18 +36,31 @@
             lon: Number(row.dataset.lon),
             day: Number(row.dataset.day),
             order: Number(row.dataset.order),
+            visited: row.dataset.visited === 'true',   // I have checked in here (plan-location.js)
             element: row            // the stop's row in the plan list (used to highlight it)
         }))
         .sort((a, b) => a.day - b.day || a.order - b.order);
 
-    stops.forEach(stop => {
-        const icon = L.divIcon({
+    // Numbered circle in the day's color; a visited stop shows a check mark instead (css/plan.css).
+    function stopIcon(stop) {
+        return L.divIcon({
             className: '',
-            html: `<div class="tp-stop" style="background:${colorFor(stop.day)}">${stop.order}</div>`,
+            html: `<div class="tp-stop${stop.visited ? ' tp-stop-visited' : ''}" style="background:${colorFor(stop.day)}">${stop.order}</div>`,
             iconSize: [26, 26],
             iconAnchor: [13, 13]
         });
-        stop.marker = L.marker([stop.lat, stop.lon], {icon, zIndexOffset: 1000})
+    }
+
+    // Marks a stop visited or not visited, on the map and in the plan list.
+    function setStopVisited(stop, visited) {
+        stop.visited = visited;
+        stop.marker.setIcon(stopIcon(stop));
+        stop.element.classList.toggle('tp-visited', visited);
+        stop.element.dataset.visited = String(visited);
+    }
+
+    stops.forEach(stop => {
+        stop.marker = L.marker([stop.lat, stop.lon], {icon: stopIcon(stop), zIndexOffset: 1000})
             .addTo(map)
             .bindTooltip(`Day ${stop.day} · ${stop.order}. ${escapeHtml(stop.name)}`);
     });
@@ -414,6 +427,6 @@
         return div.innerHTML;
     }
 
-    // Shared with plan-location.js (your live location), which builds on this map.
-    window.TravelPalMap = {map, stops, setStatus, escapeHtml};
+    // Shared with plan-location.js (your live location and check-ins), which builds on this map.
+    window.TravelPalMap = {map, stops, setStatus, escapeHtml, setStopVisited};
 })();

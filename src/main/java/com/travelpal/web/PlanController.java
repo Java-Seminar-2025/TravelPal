@@ -2,6 +2,7 @@ package com.travelpal.web;
 
 import com.travelpal.entity.Plan;
 import com.travelpal.entity.PlanItem;
+import com.travelpal.service.AdventureService;
 import com.travelpal.service.PlanService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +31,7 @@ import java.util.UUID;
 public class PlanController {
 
     private final PlanService planService;
+    private final AdventureService adventureService;
 
     /** Shows the "Demo location" button on plan maps (for testing and presentations). */
     @Value("${travelpal.demo-location.enabled:true}")
@@ -151,6 +153,7 @@ public class PlanController {
         model.addAttribute("itemsByDay", itemsByDay(plan));
         model.addAttribute("nextOrderByDay", nextOrderByDay(plan));
         model.addAttribute("demoLocation", demoLocationEnabled);
+        model.addAttribute("progress", adventureService.getProgress(plan, principal.getName()));   // my visited stops
         return "plans/detail";
     }
 

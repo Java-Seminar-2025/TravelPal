@@ -127,3 +127,22 @@
     border: 3px solid #fff;
     box-shadow: 0 0 0 2px rgba(13, 110, 253, .35), 0 1px 4px rgba(0, 0, 0, .4);
 }
+
+/* Visited stops (checked in): a check mark instead of the number, in the list and on the map */
+.plan-item.tp-visited .tp-stop,
+.tp-stop.tp-stop-visited {
+    font-size: 0;          /* hide the number... */
+    opacity: .75;
+}
+.plan-item.tp-visited .tp-stop::after,
+.tp-stop.tp-stop-visited::after {
+    content: "✓";          /* ...and show a check mark */
+    font-size: 14px;
+}
+.tp-visited-label {
+    display: none;
+    font-size: .8rem;
+    color: #198754;
+}
+.plan-item.tp-visited .tp-visited-label { display: inline; }
+.plan-item.tp-visited > .flex-grow-1 { color: #6c757d; }

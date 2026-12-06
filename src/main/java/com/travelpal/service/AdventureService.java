@@ -41,6 +41,12 @@ public class AdventureService {
         return progress(plan, currentAdventure(plan, username).orElse(null));
     }
 
+    /** Progress for a plan the caller has already loaded (and checked the user may view), e.g. the plan page. */
+    @Transactional(readOnly = true)
+    public VisitProgress getProgress(Plan plan, String username) {
+        return progress(plan, currentAdventure(plan, username).orElse(null));
+    }
+
     @Transactional
     public VisitProgress checkIn(UUID planId, UUID itemId, double latitude, double longitude, String username) {
         Plan plan = planService.getPlanDetail(planId, username);

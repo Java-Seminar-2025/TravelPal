@@ -2,8 +2,9 @@
 // - "📍 My location": follows the phone's/laptop's real GPS position (blue dot).
 // - "🧪 Demo location" (for testing and presentations): a blue dot you move yourself, by dragging it,
 //   clicking on the map, or "▶ Next stop". Shown when travelpal.demo-location.enabled=true.
-// - The dashed circle around you is the check-in zone: a stop inside it counts as "you are there".
-// - The nearest stop is named under the map and highlighted in the plan list.
+// - The dashed circle around you is the check-in zone: an unvisited stop inside it is checked in automatically
+//   (POST /api/plans/{id}/items/{itemId}/check-in) and gets a check mark on the map and in the plan list.
+// - The nearest stop you haven't visited yet is named under the map and highlighted in the plan list.
 (function () {
     const ctx = window.TravelPalMap;
     if (!ctx) {
@@ -11,6 +12,10 @@
     }
     const {map, stops, setStatus} = ctx;
     const demoAllowed = map.getContainer().dataset.demoLocation === 'true';
+    const progressBox = document.getElementById('visit-progress');   // only there when the plan has stops
+    const planId = progressBox ? progressBox.dataset.planId : null;
+    const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+    const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
 
     const CHECK_IN_RADIUS_M = 40;      // how close you must be to a stop
     const MAX_GPS_ACCURACY_M = 100;    // worse GPS than this: we show you, but don't trust "you are at a stop"
@@ -98,7 +103,9 @@
         if (!stops.length) {
             return;
         }
-        demoStopIndex = (demoStopIndex + 1) % stops.length;
+        // The next stop in plan order that isn't visited yet (or simply the next one when all are visited).
+        const order = stops.map((stop, i) => (demoStopIndex + 1 + i) % stops.length);
+        demoStopIndex = order.find(i => !stops[i].visited) ?? order[0];
         const target = stops[demoStopIndex];
         // Land about 10 m before the stop: inside the check-in zone, but you can still see both markers.
         showPosition(target.lat - 0.00009, target.lon, 5);
@@ -149,6 +156,7 @@
 
     function describeNearestStop(lat, lon, accuracy) {
         clearHighlight();
+        checkInNearbyStops(lat, lon, accuracy);
         const prefix = mode === 'demo' ? '🧪 ' : '';
         const gpsNote = accuracy > MAX_GPS_ACCURACY_M ? ` · GPS is imprecise (±${Math.round(accuracy)} m)` : '';
         if (!stops.length) {
@@ -157,16 +165,99 @@
             return;
         }
         const nearest = nearestStop(lat, lon);
+        if (!nearest) {
+            userMarker.setTooltipContent('You are here');
+            setStatus(prefix + '🎉 You have visited every stop of this plan.' + gpsNote);
+            return;
+        }
         const label = `Day ${nearest.stop.day} · ${nearest.stop.order}. ${nearest.stop.name}`;
         nearest.stop.element.classList.add('tp-nearest');
         userMarker.setTooltipContent(`You are here · ${formatDistance(nearest.meters)} from ${ctx.escapeHtml(label)}`);
         setStatus(`${prefix}Nearest stop: ${label} (${formatDistance(nearest.meters)} away)${gpsNote}.`);
     }
 
+    /** The closest stop not visited yet, or null when every stop is visited. */
     function nearestStop(lat, lon) {
         return stops
+            .filter(stop => !stop.visited)
             .map(stop => ({stop, meters: map.distance([lat, lon], [stop.lat, stop.lon])}))
-            .reduce((best, next) => (next.meters < best.meters ? next : best));
+            .reduce((best, next) => (!best || next.meters < best.meters ? next : best), null);
+    }
+
+    // ---- Check-ins ----
+
+    const pendingCheckIns = new Set();   // stops we are already sending, so a stop isn't sent twice
+    // Check-ins are sent one after another, never at the same time: two at once (two stops close together)
+    // would both start a new adventure on the server, and half of the check marks would end up in the wrong one.
+    let checkInQueue = Promise.resolve();
+
+    /** Checks you in at every unvisited stop inside your check-in zone. The server checks the distance again. */
+    function checkInNearbyStops(lat, lon, accuracy) {
+        if (!planId || accuracy > MAX_GPS_ACCURACY_M) {
+            return;
+        }
+        stops.filter(stop => !stop.visited && !pendingCheckIns.has(stop.itemId))
+            .filter(stop => map.distance([lat, lon], [stop.lat, stop.lon]) <= CHECK_IN_RADIUS_M)
+            .forEach(stop => {
+                pendingCheckIns.add(stop.itemId);
+                checkInQueue = checkInQueue.then(() => checkIn(stop, lat, lon));
+            });
+    }
+
+    async function checkIn(stop, lat, lon) {
+        try {
+            const response = await fetch(`/api/plans/${planId}/items/${stop.itemId}/check-in`, {
+                method: 'POST',
+                headers: jsonHeaders(),
+                body: JSON.stringify({latitude: lat, longitude: lon})
+            });
+            if (!response.ok) {
+                return;   // e.g. 422: the server thinks you are too far; we try again on your next move
+            }
+            const progress = await response.json();
+            showProgress(progress);
+            setStatus(progress.completed
+                ? `✓ Checked in at ${stop.name}. 🎉 You have visited every stop of this plan!`
+                : `✓ Checked in at ${stop.name} (${progress.visitedCount} / ${progress.totalCount} stops visited).`);
+        } catch (e) {
+            setStatus('Could not check in right now (no connection?). We try again when you move.');
+        } finally {
+            pendingCheckIns.delete(stop.itemId);
+        }
+    }
+
+    /** Puts check marks on the visited stops and updates the "x / y stops visited" line. */
+    function showProgress(progress) {
+        stops.forEach(stop => {
+            const visited = progress.visitedItemIds.includes(stop.itemId);
+            if (visited !== stop.visited) {
+                ctx.setStopVisited(stop, visited);
+            }
+        });
+        document.getElementById('visit-count').textContent = `${progress.visitedCount} / ${progress.totalCount}`;
+        document.getElementById('visit-done').hidden = !progress.completed;
+        document.getElementById('visit-reset').hidden = progress.visitedCount === 0;
+    }
+
+    // "Start over": forget my visits on this plan.
+    document.getElementById('visit-reset')?.addEventListener('click', async () => {
+        if (!confirm('Remove all your check marks on this plan and start over?')) {
+            return;
+        }
+        const response = await fetch(`/api/plans/${planId}/progress`, {method: 'DELETE', headers: jsonHeaders()});
+        if (response.ok) {
+            showProgress(await response.json());
+            demoStopIndex = -1;
+            setStatus('Progress cleared. Your check marks are gone; visit the stops again to collect them.');
+        }
+    });
+
+    function jsonHeaders() {
+        const headers = {'Content-Type': 'application/json', Accept: 'application/json'};
+        if (csrfToken) {
+            headers[csrfHeader] = csrfToken;
+        }
+        return headers;
     }
 
     // ---- Small helpers ----
