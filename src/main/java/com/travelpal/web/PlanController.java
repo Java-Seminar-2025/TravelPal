@@ -3,6 +3,7 @@ package com.travelpal.web;
 import com.travelpal.entity.Plan;
 import com.travelpal.entity.PlanItem;
 import com.travelpal.service.AdventureService;
+import com.travelpal.service.GamificationService;
 import com.travelpal.service.PlanService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,7 @@ public class PlanController {
 
     private final PlanService planService;
     private final AdventureService adventureService;
+    private final GamificationService gamificationService;
 
     /** Shows the "Demo location" button on plan maps (for testing and presentations). */
     @Value("${travelpal.demo-location.enabled:true}")
@@ -45,6 +47,7 @@ public class PlanController {
         model.addAttribute("publicPlans", planService.getPublicPlans(city));
         model.addAttribute("myPlans", planService.getMyPlans(principal.getName()));
         model.addAttribute("cityFilter", city != null ? city : "");
+        model.addAttribute("levelProgress", gamificationService.getProgressForUsername(principal.getName()));
         return "plans/list";
     }
 
