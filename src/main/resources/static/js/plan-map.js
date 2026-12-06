@@ -101,6 +101,9 @@
     let pickedMarker = null;
     if (canModify) {
         map.on('click', e => {
+            if (window.TravelPalMap.demoActive) {
+                return;   // in demo mode a click moves "you" instead (plan-location.js)
+            }
             L.popup()
                 .setLatLng(e.latlng)
                 .setContent(popup('Your own spot', e.latlng.lat.toFixed(5) + ', ' + e.latlng.lng.toFixed(5),

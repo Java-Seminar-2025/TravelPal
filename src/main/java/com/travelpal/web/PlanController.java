@@ -5,6 +5,7 @@ import com.travelpal.entity.PlanItem;
 import com.travelpal.service.PlanService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -29,6 +30,10 @@ import java.util.UUID;
 public class PlanController {
 
     private final PlanService planService;
+
+    /** Shows the "Demo location" button on plan maps (for testing and presentations). */
+    @Value("${travelpal.demo-location.enabled:true}")
+    private boolean demoLocationEnabled;
 
     @GetMapping
     public String listPlans(@RequestParam(required = false) String city,
@@ -145,6 +150,7 @@ public class PlanController {
         model.addAttribute("canModify", planService.canModify(plan, principal.getName()));
         model.addAttribute("itemsByDay", itemsByDay(plan));
         model.addAttribute("nextOrderByDay", nextOrderByDay(plan));
+        model.addAttribute("demoLocation", demoLocationEnabled);
         return "plans/detail";
     }
 

@@ -37,7 +37,7 @@
         <div class="col-lg-7">
             <div id="map" class="border rounded" style="height: 520px"
                  th:data-city="${plan.city}" th:data-lat="${plan.cityLatitude}" th:data-lon="${plan.cityLongitude}"
-                 th:data-can-modify="${canModify}"></div>
+                 th:data-can-modify="${canModify}" th:data-demo-location="${demoLocation}"></div>
             <p id="route-credit" class="small text-muted mt-2 mb-1" hidden>
                 Walking routes: <a href="https://routing.openstreetmap.de/" target="_blank" rel="noopener">FOSSGIS OSRM</a>,
                 OpenStreetMap data. Always check the way on site.

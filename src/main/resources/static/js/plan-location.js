@@ -1,5 +1,7 @@
 // Your live location on the plan map (loaded after plan-map.js, uses window.TravelPalMap).
-// - "📍 My location" button: follows the phone's/laptop's GPS position (blue dot).
+// - "📍 My location": follows the phone's/laptop's real GPS position (blue dot).
+// - "🧪 Demo location" (for testing and presentations): a blue dot you move yourself, by dragging it,
+//   clicking on the map, or "▶ Next stop". Shown when travelpal.demo-location.enabled=true.
 // - The dashed circle around you is the check-in zone: a stop inside it counts as "you are there".
 // - The nearest stop is named under the map and highlighted in the plan list.
 (function () {
@@ -8,35 +10,50 @@
         return;
     }
     const {map, stops, setStatus} = ctx;
+    const demoAllowed = map.getContainer().dataset.demoLocation === 'true';
 
     const CHECK_IN_RADIUS_M = 40;      // how close you must be to a stop
     const MAX_GPS_ACCURACY_M = 100;    // worse GPS than this: we show you, but don't trust "you are at a stop"
 
+    // "You": one marker + its check-in zone, moved by GPS or by the demo controls.
+    const youIcon = L.divIcon({className: '', html: '<div class="tp-me"></div>', iconSize: [20, 20], iconAnchor: [10, 10]});
     let userMarker = null;
     let zoneCircle = null;
     let centeredOnUser = false;
 
-    // ---- GPS tracking ----
-    let watchId = null;
+    // ---- Buttons on the map (top right) ----
     let gpsButton = null;
+    let demoButton = null;
+    let nextStopButton = null;
 
-    if (navigator.geolocation) {
-        map.addControl(new (L.Control.extend({
-            options: {position: 'topright'},
-            onAdd() {
-                gpsButton = L.DomUtil.create('button', 'btn btn-sm btn-light border shadow-sm');
-                gpsButton.type = 'button';
-                gpsButton.textContent = '📍 My location';
-                gpsButton.title = 'Follow my real location';
-                L.DomEvent.disableClickPropagation(gpsButton);
-                gpsButton.addEventListener('click', () => (watchId === null ? startGps() : stopGps()));
-                return gpsButton;
+    map.addControl(new (L.Control.extend({
+        options: {position: 'topright'},
+        onAdd() {
+            const box = L.DomUtil.create('div', 'd-flex flex-column align-items-end gap-1');
+            L.DomEvent.disableClickPropagation(box);
+            if (navigator.geolocation) {
+                gpsButton = mapButton(box, '📍 My location', 'Follow my real location',
+                    () => (mode === 'gps' ? stop() : startGps()));
             }
-        }))());
-    }
+            if (demoAllowed) {
+                demoButton = mapButton(box, '🧪 Demo location', 'Move your location by hand (testing / presentations)',
+                    () => (mode === 'demo' ? stop() : startDemo()));
+                nextStopButton = mapButton(box, '▶ Next stop', 'Jump to the next stop of the plan', jumpToNextStop);
+                nextStopButton.hidden = true;
+            }
+            return box;
+        }
+    }))());
+
+    let mode = null;          // null, 'gps' or 'demo'
+    let watchId = null;
+
+    // ---- Real GPS ----
 
     function startGps() {
-        setButtonActive(gpsButton, true, '📍 Tracking…');
+        stop();
+        mode = 'gps';
+        setActive(gpsButton, true, '📍 Tracking…');
         setStatus('Requesting your location…');
         centeredOnUser = false;
         // watchPosition only calls us when the position changes, so every update is shown (none are skipped).
@@ -44,21 +61,70 @@
             pos => showPosition(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy || 20),
             err => {
                 setStatus('Location unavailable (' + err.message + ').');
-                stopGps();
+                stop();
             },
             {enableHighAccuracy: true, maximumAge: 5000, timeout: 15000}
         );
     }
 
-    function stopGps() {
+    // ---- Demo location ----
+
+    let demoStopIndex = -1;   // which stop "▶ Next stop" jumped to last
+
+    function startDemo() {
+        stop();
+        mode = 'demo';
+        ctx.demoActive = true;           // plan-map.js then lets map clicks move you instead of adding a place
+        setActive(demoButton, true, '🧪 Demo on');
+        nextStopButton.hidden = !stops.length;
+        map.getContainer().style.cursor = 'crosshair';
+
+        // Start where you were, or a bit away from the first stop, or in the middle of the map.
+        const start = userMarker ? userMarker.getLatLng()
+            : stops.length ? L.latLng(stops[0].lat - 0.0015, stops[0].lon - 0.0015)
+            : map.getCenter();
+        centeredOnUser = true;           // don't jump the map around in demo mode
+        showPosition(start.lat, start.lng, 5);
+        userMarker.dragging.enable();
+        map.on('click', moveDemoTo);
+        setStatus('Demo location: drag the blue dot, click on the map, or use ▶ Next stop.');
+    }
+
+    function moveDemoTo(e) {
+        showPosition(e.latlng.lat, e.latlng.lng, 5);
+    }
+
+    function jumpToNextStop() {
+        if (!stops.length) {
+            return;
+        }
+        demoStopIndex = (demoStopIndex + 1) % stops.length;
+        const target = stops[demoStopIndex];
+        // Land about 10 m before the stop: inside the check-in zone, but you can still see both markers.
+        showPosition(target.lat - 0.00009, target.lon, 5);
+        map.setView([target.lat, target.lon], Math.max(map.getZoom(), 17));
+    }
+
+    // ---- Stop GPS / demo ----
+
+    function stop() {
         if (watchId !== null) {
             navigator.geolocation.clearWatch(watchId);
             watchId = null;
         }
-        setButtonActive(gpsButton, false, '📍 My location');
+        if (mode === 'demo') {
+            ctx.demoActive = false;
+            map.off('click', moveDemoTo);
+            map.getContainer().style.cursor = '';
+            userMarker.dragging.disable();
+            nextStopButton.hidden = true;
+        }
+        mode = null;
+        setActive(gpsButton, false, '📍 My location');
+        setActive(demoButton, false, '🧪 Demo location');
     }
 
-    // ---- Showing the position (used by GPS) ----
+    // ---- Showing the position (same for GPS and demo) ----
 
     function showPosition(lat, lon, accuracy) {
         if (!userMarker) {
@@ -66,9 +132,10 @@
                 radius: CHECK_IN_RADIUS_M, color: '#0d6efd', weight: 1, dashArray: '4 4',
                 fillColor: '#0d6efd', fillOpacity: 0.1, interactive: false
             }).addTo(map);
-            userMarker = L.circleMarker([lat, lon], {
-                radius: 8, color: '#ffffff', weight: 2, fillColor: '#0d6efd', fillOpacity: 1
-            }).addTo(map).bindTooltip('You are here');
+            userMarker = L.marker([lat, lon], {icon: youIcon, zIndexOffset: 2000, draggable: false})
+                .addTo(map).bindTooltip('You are here');
+            userMarker.on('drag', e => zoneCircle.setLatLng(e.target.getLatLng()));
+            userMarker.on('dragend', e => showPosition(e.target.getLatLng().lat, e.target.getLatLng().lng, 5));
         } else {
             userMarker.setLatLng([lat, lon]);
             zoneCircle.setLatLng([lat, lon]);
@@ -82,17 +149,18 @@
 
     function describeNearestStop(lat, lon, accuracy) {
         clearHighlight();
+        const prefix = mode === 'demo' ? '🧪 ' : '';
         const gpsNote = accuracy > MAX_GPS_ACCURACY_M ? ` · GPS is imprecise (±${Math.round(accuracy)} m)` : '';
         if (!stops.length) {
             userMarker.setTooltipContent('You are here');
-            setStatus('Location updated. This plan has no stops yet.' + gpsNote);
+            setStatus(prefix + 'Location updated. This plan has no stops yet.' + gpsNote);
             return;
         }
         const nearest = nearestStop(lat, lon);
         const label = `Day ${nearest.stop.day} · ${nearest.stop.order}. ${nearest.stop.name}`;
         nearest.stop.element.classList.add('tp-nearest');
         userMarker.setTooltipContent(`You are here · ${formatDistance(nearest.meters)} from ${ctx.escapeHtml(label)}`);
-        setStatus(`Nearest stop: ${label} (${formatDistance(nearest.meters)} away)${gpsNote}.`);
+        setStatus(`${prefix}Nearest stop: ${label} (${formatDistance(nearest.meters)} away)${gpsNote}.`);
     }
 
     function nearestStop(lat, lon) {
@@ -101,11 +169,22 @@
             .reduce((best, next) => (next.meters < best.meters ? next : best));
     }
 
+    // ---- Small helpers ----
+
     function clearHighlight() {
         document.querySelectorAll('.plan-item.tp-nearest').forEach(row => row.classList.remove('tp-nearest'));
     }
 
-    function setButtonActive(button, active, text) {
+    function mapButton(parent, text, title, onClick) {
+        const button = L.DomUtil.create('button', 'btn btn-sm btn-light border shadow-sm', parent);
+        button.type = 'button';
+        button.textContent = text;
+        button.title = title;
+        button.addEventListener('click', onClick);
+        return button;
+    }
+
+    function setActive(button, active, text) {
         if (!button) {
             return;
         }

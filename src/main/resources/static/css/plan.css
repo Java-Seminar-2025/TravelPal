@@ -117,3 +117,13 @@
     background-color: #eef4ff;
     box-shadow: inset 3px 0 0 #0d6efd;
 }
+
+/* "You" on the map (GPS or demo location) */
+.tp-me {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #0d6efd;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 2px rgba(13, 110, 253, .35), 0 1px 4px rgba(0, 0, 0, .4);
+}
