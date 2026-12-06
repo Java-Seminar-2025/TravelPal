@@ -63,20 +63,28 @@ public class PlanController {
             return "plans/form";
         }
         Plan created = planService.createPlan(form, principal.getName());
-        redirectAttributes.addFlashAttribute("message", "Plan created.");
-        return "redirect:/plans/" + created.getId();
+        redirectAttributes.addFlashAttribute("message", "Plan created. Now add the places you want to visit.");
+        return "redirect:/plans/" + created.getId() + "/edit/places";
     }
 
+    /** Viewing (and playing) a plan: map, stops, walking routes, my location and check-ins. No editing here. */
     @GetMapping("/{id}")
     public String planDetail(@PathVariable UUID id, Principal principal, Model model) {
-        Plan plan = planService.getPlanDetail(id, principal.getName());
-        if (!model.containsAttribute("itemForm")) {
-            PlanItemForm itemForm = new PlanItemForm();
-            itemForm.setDayNumber(1);
-            itemForm.setOrderIndex(nextOrderByDay(plan).getOrDefault(1, 1));
-            model.addAttribute("itemForm", itemForm);
-        }
-        return showDetail(plan, principal, model);
+        return showDetail(planService.getPlanDetail(id, principal.getName()), principal, model);
+    }
+
+    /**
+     * Editing a plan, step 2 of 2: the places. Attractions on the map, add / remove / reorder stops.
+     * (Step 1 is /plans/{id}/edit: title, city, days, visibility.)
+     */
+    @GetMapping("/{id}/edit/places")
+    public String editPlaces(@PathVariable UUID id, Principal principal, Model model) {
+        Plan plan = planService.getPlanForEditing(id, principal.getName());
+        PlanItemForm itemForm = new PlanItemForm();
+        itemForm.setDayNumber(1);
+        itemForm.setOrderIndex(nextOrderByDay(plan).getOrDefault(1, 1));
+        model.addAttribute("itemForm", itemForm);
+        return showPlacesEditor(plan, model);
     }
 
     @GetMapping("/{id}/edit")
@@ -103,8 +111,8 @@ public class PlanController {
             bindingResult.rejectValue("days", "tooShort", ex.getMessage());
             return "plans/form";
         }
-        redirectAttributes.addFlashAttribute("message", "Plan updated.");
-        return "redirect:/plans/" + id;
+        redirectAttributes.addFlashAttribute("message", "Details saved. Now the places.");
+        return "redirect:/plans/" + id + "/edit/places";
     }
 
     @PostMapping("/{id}/items")
@@ -117,21 +125,21 @@ public class PlanController {
         if (!bindingResult.hasErrors()) {
             try {
                 planService.addItem(id, form, principal.getName());
-                redirectAttributes.addFlashAttribute("message", "Item added to plan.");
-                return "redirect:/plans/" + id;
+                redirectAttributes.addFlashAttribute("message", "Added " + form.getName().trim() + " to day " + form.getDayNumber() + ".");
+                return "redirect:/plans/" + id + "/edit/places";
             } catch (IllegalArgumentException ex) {
                 bindingResult.rejectValue("dayNumber", "invalidDay", ex.getMessage());
             }
         }
-        return showDetail(planService.getPlanDetail(id, principal.getName()), principal, model);
+        return showPlacesEditor(planService.getPlanForEditing(id, principal.getName()), model);
     }
 
     @PostMapping("/{id}/items/{itemId}/delete")
     public String removeItem(@PathVariable UUID id, @PathVariable UUID itemId,
                              Principal principal, RedirectAttributes redirectAttributes) {
         planService.removeItem(id, itemId, principal.getName());
-        redirectAttributes.addFlashAttribute("message", "Item removed.");
-        return "redirect:/plans/" + id;
+        redirectAttributes.addFlashAttribute("message", "Place removed.");
+        return "redirect:/plans/" + id + "/edit/places";
     }
 
     @PostMapping("/{id}/copy")
@@ -150,12 +158,18 @@ public class PlanController {
 
     private String showDetail(Plan plan, Principal principal, Model model) {
         model.addAttribute("plan", plan);
-        model.addAttribute("canModify", planService.canModify(plan, principal.getName()));
+        model.addAttribute("canModify", planService.canModify(plan, principal.getName()));   // Edit / Delete buttons
         model.addAttribute("itemsByDay", itemsByDay(plan));
-        model.addAttribute("nextOrderByDay", nextOrderByDay(plan));
         model.addAttribute("demoLocation", demoLocationEnabled);
         model.addAttribute("progress", adventureService.getProgress(plan, LocalDate.now(), principal.getName()));   // my visited stops and day (the page then refreshes it with the browser's own date)
         return "plans/detail";
+    }
+
+    private String showPlacesEditor(Plan plan, Model model) {
+        model.addAttribute("plan", plan);
+        model.addAttribute("itemsByDay", itemsByDay(plan));
+        model.addAttribute("nextOrderByDay", nextOrderByDay(plan));
+        return "plans/places";
     }
 
     /** Day number -> that day's stops (in order), with an empty list for days that have no stops yet. */

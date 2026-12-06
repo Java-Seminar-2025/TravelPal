@@ -155,3 +155,17 @@
 }
 .tp-day-locked .tp-day-items { opacity: .5; }
 .tp-stop.tp-stop-locked { opacity: .45; }
+
+/* "1 · Details  2 · Places" steps above the plan editor pages */
+.tp-steps { display: flex; gap: .4rem; font-size: .8rem; }
+.tp-step {
+    padding: .15rem .6rem;
+    border-radius: 999px;
+    border: 1px solid #dee2e6;
+    color: #6c757d;
+    text-decoration: none;
+    background: #fff;
+}
+a.tp-step:hover { border-color: #0d6efd; color: #0d6efd; }
+.tp-step-current { background: #0d6efd; border-color: #0d6efd; color: #fff; }
+.tp-step-done { color: #198754; border-color: #198754; }

@@ -70,7 +70,7 @@ class PlanMapTest {
                         .param("name", "Diocletian's Palace")
                         .param("latitude", "43.508505").param("longitude", "16.440249").param("osmId", "w124205148")
                         .param("dayNumber", "1").param("orderIndex", "1"))
-                .andExpect(redirectedUrl("/plans/" + plan.getId()));
+                .andExpect(redirectedUrl("/plans/" + plan.getId() + "/edit/places"));
 
         PlanItem item = plan.getPlanItems().get(0);
         assertThat(item.getName()).isEqualTo("Diocletian's Palace");
@@ -94,7 +94,7 @@ class PlanMapTest {
         mockMvc.perform(post("/plans/" + plan.getId() + "/items").with(csrf()).with(user("explorer"))
                         .param("name", "Somewhere").param("dayNumber", "1").param("orderIndex", "1"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("plans/detail"))
+                .andExpect(view().name("plans/places"))
                 .andExpect(model().attributeHasFieldErrors("itemForm", "latitude", "longitude"));
         assertThat(plan.getPlanItems()).isEmpty();
     }
@@ -173,6 +173,6 @@ class PlanMapTest {
                 .andExpect(model().attribute("itemsByDay", org.hamcrest.Matchers.allOf(
                         org.hamcrest.Matchers.hasEntry(org.hamcrest.Matchers.is(1), org.hamcrest.Matchers.empty()),
                         org.hamcrest.Matchers.hasEntry(org.hamcrest.Matchers.is(2), org.hamcrest.Matchers.hasSize(1)))))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("No places for this day yet.")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("No places for this day.")));
     }
 }

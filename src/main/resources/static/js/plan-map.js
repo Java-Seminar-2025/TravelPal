@@ -2,7 +2,7 @@
 // - Colored numbered circles: the plan's stops (one color per day, the number is the order within the day).
 // - Colored lines: walking route through each day's stops, along real streets and footpaths
 //   (from the free OpenStreetMap walking router at routing.openstreetmap.de, nothing is stored).
-// - Orange dots (owner/admin only): attractions found by GET /api/attractions?city=...
+// - Orange dots (only on the "edit places" page, data-editing="true"): attractions from GET /api/attractions?city=...
 // - Clicking an orange dot or any spot on the map fills the "Add a place" form.
 // Day colors come from css/plan.css, so the map and the plan list always match.
 // Your live location, demo mode and check-ins are in plan-location.js (loaded after this file).
@@ -14,7 +14,7 @@
     const city = mapEl.dataset.city;
     const cityLat = mapEl.dataset.lat ? Number(mapEl.dataset.lat) : null;
     const cityLon = mapEl.dataset.lon ? Number(mapEl.dataset.lon) : null;
-    const canModify = mapEl.dataset.canModify === 'true';
+    const editing = mapEl.dataset.editing === 'true';   // true on the "edit places" page: attractions, add, drag
     const status = document.getElementById('map-status');
 
     const rootStyle = getComputedStyle(document.documentElement);
@@ -82,8 +82,8 @@
     // 2. Attractions in the city. Plans made before the city picker existed have no coordinates:
     //    then this request also tells us where the city is.
     const needsCityFromApi = !stops.length && cityLat === null;
-    if (canModify || needsCityFromApi) {
-        setStatus(canModify ? `Loading attractions in ${city}… (the first time can take a few seconds)` : '');
+    if (editing || needsCityFromApi) {
+        setStatus(editing ? `Loading attractions in ${city}… (the first time can take a few seconds)` : '');
         fetch('/api/attractions?city=' + encodeURIComponent(city), {headers: {Accept: 'application/json'}})
             .then(response => {
                 if (!response.ok) {
@@ -95,7 +95,7 @@
                 if (needsCityFromApi) {
                     map.setView([data.latitude, data.longitude], 14);
                 }
-                if (!canModify) {
+                if (!editing) {
                     return;
                 }
                 data.attractions.forEach(a => {
@@ -105,14 +105,14 @@
                 });
                 setStatus(`${data.attractions.length} attractions found in ${data.city}. Click one to add it, or click anywhere on the map to mark your own spot.`);
             })
-            .catch(() => setStatus(canModify
+            .catch(() => setStatus(editing
                 ? 'Could not load attractions right now. You can still click anywhere on the map to add your own spot.'
                 : ''));
     }
 
-    // 3. Owners/admins can click anywhere to mark their own spot.
+    // 3. While editing places, a click anywhere marks your own spot.
     let pickedMarker = null;
-    if (canModify) {
+    if (editing) {
         map.on('click', e => {
             if (window.TravelPalMap.demoActive) {
                 return;   // in demo mode a click moves "you" instead (plan-location.js)
@@ -214,7 +214,7 @@
         dayInput.addEventListener('input', syncOrderForDay);
     }
 
-    if (canModify) {
+    if (editing) {
         let draggedItem = null;
         let dropTargetRow = null;
         let insertAfter = false;

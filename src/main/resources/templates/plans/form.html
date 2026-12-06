@@ -6,7 +6,15 @@
 <nav th:replace="~{fragments :: navbar}"></nav>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 
+<link rel="stylesheet" th:href="@{/css/plan.css}">
+
 <main class="container" style="max-width: 640px">
+    <!-- Step 1 of 2: details. "Next" saves them and opens step 2, the places (plans/places.html). -->
+    <div class="tp-steps mb-2">
+        <span class="tp-step tp-step-current">1 · Details</span>
+        <a th:if="${planId != null}" th:href="@{/plans/{id}/edit/places(id=${planId})}" class="tp-step">2 · Places</a>
+        <span th:if="${planId == null}" class="tp-step">2 · Places</span>
+    </div>
     <h1 class="h3 mb-3" th:text="${planId == null ? 'Create Travel Plan' : 'Edit Travel Plan'}">Create Travel Plan</h1>
 
     <form th:action="${planId == null} ? @{/plans} : @{/plans/{id}/edit(id=${planId})}"
@@ -49,7 +57,7 @@
 
         <div class="d-flex justify-content-end gap-2">
             <a class="btn btn-outline-secondary" th:href="${planId == null} ? @{/plans} : @{/plans/{id}(id=${planId})}">Cancel</a>
-            <button class="btn btn-primary" type="submit">Save Plan</button>
+            <button class="btn btn-primary" type="submit">Next: places →</button>
         </div>
     </form>
 </main>
