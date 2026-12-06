@@ -61,6 +61,16 @@ public class PlanService {
         return plan;
     }
 
+    /** The plan with its stops in order, for the "edit places" page. Owner or admin only (otherwise 403). */
+    @Transactional(readOnly = true)
+    public Plan getPlanForEditing(UUID planId, String username) {
+        Plan plan = getModifiablePlan(planId, username);
+        plan.getPlanItems().sort(Comparator
+                .comparing(PlanItem::getDayNumber)
+                .thenComparing(PlanItem::getOrderIndex));
+        return plan;
+    }
+
     /** True if this user may edit/delete the plan (owner or admin). Used to show or hide buttons. */
     @Transactional(readOnly = true)
     public boolean canModify(Plan plan, String username) {

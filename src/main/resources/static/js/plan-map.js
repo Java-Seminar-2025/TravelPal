@@ -2,9 +2,10 @@
 // - Colored numbered circles: the plan's stops (one color per day, the number is the order within the day).
 // - Colored lines: walking route through each day's stops, along real streets and footpaths
 //   (from the free OpenStreetMap walking router at routing.openstreetmap.de, nothing is stored).
-// - Orange dots (owner/admin only): attractions found by GET /api/attractions?city=...
+// - Orange dots (only on the "edit places" page, data-editing="true"): attractions from GET /api/attractions?city=...
 // - Clicking an orange dot or any spot on the map fills the "Add a place" form.
 // Day colors come from css/plan.css, so the map and the plan list always match.
+// Your live location, demo mode and check-ins are in plan-location.js (loaded after this file).
 (function () {
     const mapEl = document.getElementById('map');
     if (!mapEl || !window.L) {
@@ -13,7 +14,7 @@
     const city = mapEl.dataset.city;
     const cityLat = mapEl.dataset.lat ? Number(mapEl.dataset.lat) : null;
     const cityLon = mapEl.dataset.lon ? Number(mapEl.dataset.lon) : null;
-    const canModify = mapEl.dataset.canModify === 'true';
+    const editing = mapEl.dataset.editing === 'true';   // true on the "edit places" page: attractions, add, drag
     const status = document.getElementById('map-status');
 
     const rootStyle = getComputedStyle(document.documentElement);
@@ -29,22 +30,37 @@
     const stops = [...document.querySelectorAll('.plan-item')]
         .filter(row => row.dataset.lat && row.dataset.lon)
         .map(row => ({
+            itemId: row.dataset.itemId,
             name: row.dataset.name,
             lat: Number(row.dataset.lat),
             lon: Number(row.dataset.lon),
             day: Number(row.dataset.day),
-            order: Number(row.dataset.order)
+            order: Number(row.dataset.order),
+            visited: row.dataset.visited === 'true',   // I have checked in here (plan-location.js)
+            locked: Boolean(row.closest('.tp-day-locked')),   // a later day than the one I'm on
+            element: row            // the stop's row in the plan list (used to highlight it)
         }))
         .sort((a, b) => a.day - b.day || a.order - b.order);
 
-    stops.forEach(stop => {
-        const icon = L.divIcon({
+    // Numbered circle in the day's color; a visited stop shows a check mark instead (css/plan.css).
+    function stopIcon(stop) {
+        return L.divIcon({
             className: '',
-            html: `<div class="tp-stop" style="background:${colorFor(stop.day)}">${stop.order}</div>`,
+            html: `<div class="tp-stop${stop.visited ? ' tp-stop-visited' : ''}${stop.locked ? ' tp-stop-locked' : ''}" style="background:${colorFor(stop.day)}">${stop.order}</div>`,
             iconSize: [26, 26],
             iconAnchor: [13, 13]
         });
-        L.marker([stop.lat, stop.lon], {icon, zIndexOffset: 1000})
+    }
+
+    // Shows a stop's current state (stop.visited, stop.locked) on the map and in the plan list.
+    function refreshStop(stop) {
+        stop.marker.setIcon(stopIcon(stop));
+        stop.element.classList.toggle('tp-visited', stop.visited);
+        stop.element.dataset.visited = String(stop.visited);
+    }
+
+    stops.forEach(stop => {
+        stop.marker = L.marker([stop.lat, stop.lon], {icon: stopIcon(stop), zIndexOffset: 1000})
             .addTo(map)
             .bindTooltip(`Day ${stop.day} · ${stop.order}. ${escapeHtml(stop.name)}`);
     });
@@ -66,8 +82,8 @@
     // 2. Attractions in the city. Plans made before the city picker existed have no coordinates:
     //    then this request also tells us where the city is.
     const needsCityFromApi = !stops.length && cityLat === null;
-    if (canModify || needsCityFromApi) {
-        setStatus(canModify ? `Loading attractions in ${city}… (the first time can take a few seconds)` : '');
+    if (editing || needsCityFromApi) {
+        setStatus(editing ? `Loading attractions in ${city}… (the first time can take a few seconds)` : '');
         fetch('/api/attractions?city=' + encodeURIComponent(city), {headers: {Accept: 'application/json'}})
             .then(response => {
                 if (!response.ok) {
@@ -79,7 +95,7 @@
                 if (needsCityFromApi) {
                     map.setView([data.latitude, data.longitude], 14);
                 }
-                if (!canModify) {
+                if (!editing) {
                     return;
                 }
                 data.attractions.forEach(a => {
@@ -89,15 +105,18 @@
                 });
                 setStatus(`${data.attractions.length} attractions found in ${data.city}. Click one to add it, or click anywhere on the map to mark your own spot.`);
             })
-            .catch(() => setStatus(canModify
+            .catch(() => setStatus(editing
                 ? 'Could not load attractions right now. You can still click anywhere on the map to add your own spot.'
                 : ''));
     }
 
-    // 3. Owners/admins can click anywhere to mark their own spot.
+    // 3. While editing places, a click anywhere marks your own spot.
     let pickedMarker = null;
-    if (canModify) {
+    if (editing) {
         map.on('click', e => {
+            if (window.TravelPalMap.demoActive) {
+                return;   // in demo mode a click moves "you" instead (plan-location.js)
+            }
             L.popup()
                 .setLatLng(e.latlng)
                 .setContent(popup('Your own spot', e.latlng.lat.toFixed(5) + ', ' + e.latlng.lng.toFixed(5),
@@ -195,7 +214,7 @@
         dayInput.addEventListener('input', syncOrderForDay);
     }
 
-    if (canModify) {
+    if (editing) {
         let draggedItem = null;
         let dropTargetRow = null;
         let insertAfter = false;
@@ -407,4 +426,7 @@
         div.textContent = text;
         return div.innerHTML;
     }
+
+    // Shared with plan-location.js (your live location and check-ins), which builds on this map.
+    window.TravelPalMap = {map, stops, setStatus, escapeHtml, refreshStop, colorFor};
 })();

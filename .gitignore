@@ -37,3 +37,6 @@ build/
 
 .env
 application.yml
+### Local notes (not shared) ###
+PROJECT_CONTEXT.md
+docs/core-feature-1-plans.md

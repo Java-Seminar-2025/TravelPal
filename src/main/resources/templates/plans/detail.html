@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!-- Viewing (and playing) a plan. Editing happens on /plans/{id}/edit (details) and /plans/{id}/edit/places. -->
 <head th:replace="~{fragments :: head(${plan.title})}"></head>
 <body class="bg-light">
 <nav th:replace="~{fragments :: navbar}"></nav>
@@ -33,11 +34,11 @@
     </div>
 
     <div class="row g-4">
-        <!-- Map: the plan's stops, walking routes and, for owners/admins, nearby attractions (orange) -->
+        <!-- Map: the plan's stops and walking routes, plus my location and check-ins (plan-location.js) -->
         <div class="col-lg-7">
             <div id="map" class="border rounded" style="height: 520px"
                  th:data-city="${plan.city}" th:data-lat="${plan.cityLatitude}" th:data-lon="${plan.cityLongitude}"
-                 th:data-can-modify="${canModify}"></div>
+                 data-editing="false" th:data-demo-location="${demoLocation}"></div>
             <p id="route-credit" class="small text-muted mt-2 mb-1" hidden>
                 Walking routes: <a href="https://routing.openstreetmap.de/" target="_blank" rel="noopener">FOSSGIS OSRM</a>,
                 OpenStreetMap data. Always check the way on site.
@@ -46,71 +47,65 @@
         </div>
 
         <div class="col-lg-5">
-            <h2 class="h5 mb-3">Plan</h2>
+            <h2 class="h5 mb-2">Plan</h2>
+
+            <!-- My progress on this plan: updated live by plan-location.js when I check in at a stop -->
+            <!-- Day N of M: only stops up to the current day can be checked in; midnight starts the next day -->
+            <div id="visit-progress" class="d-flex justify-content-between align-items-center flex-wrap gap-1 small mb-3"
+                 th:if="${progress.totalCount > 0}" th:data-plan-id="${plan.id}" th:data-total-days="${progress.totalDays}">
+                <span>
+                    <strong>Day <span id="visit-day" th:text="${progress.currentDay}">1</span>
+                        of <span th:text="${progress.totalDays}">1</span></strong> ·
+                    <span class="text-success fw-semibold" id="visit-count"
+                          th:text="${progress.visitedCount + ' / ' + progress.totalCount}">0 / 0</span>
+                    stops visited
+                    <span id="visit-done" class="ms-1" th:hidden="${!progress.completed}">🎉 plan completed!</span>
+                </span>
+                <span class="d-flex gap-2">
+                    <button id="visit-next-day" type="button" class="btn btn-outline-primary btn-sm py-0"
+                            th:hidden="${progress.currentDay >= progress.totalDays}"
+                            th:text="${'Continue with day ' + (progress.currentDay + 1) + ' today'}">Continue with day 2 today</button>
+                    <button id="visit-reset" type="button" class="btn btn-link btn-sm p-0 text-muted"
+                            th:hidden="${progress.visitedCount == 0 and progress.currentDay == 1}">Start over</button>
+                </span>
+            </div>
+
+            <!-- A plan without places: point the owner to the places editor -->
+            <div th:if="${progress.totalCount == 0}" class="alert alert-light border small">
+                This plan has no places yet.
+                <a th:if="${canModify}" th:href="@{/plans/{id}/edit/places(id=${plan.id})}">Add places</a>
+            </div>
 
             <!-- One block per day; the color class matches the day's markers and route on the map -->
             <div th:each="entry : ${itemsByDay}" class="tp-day"
-                 th:classappend="${'tp-color-' + ((entry.key - 1) % 7)}"
-                 th:attr="data-day=${entry.key}, data-next-order=${nextOrderByDay.get(entry.key)}">
+                 th:classappend="${'tp-color-' + ((entry.key - 1) % 7) + (progress.totalCount > 0 and entry.key > progress.currentDay ? ' tp-day-locked' : '')}"
+                 th:attr="data-day=${entry.key}">
                 <div class="tp-day-header">
-                    <span class="tp-day-title" th:text="${'Day ' + entry.key}">Day 1</span>
+                    <span>
+                        <span class="tp-day-title" th:text="${'Day ' + entry.key}">Day 1</span>
+                        <span class="tp-day-state" th:if="${progress.totalCount > 0}"
+                              th:text="${entry.key == progress.currentDay ? 'today' : (entry.key > progress.currentDay ? '🔒 later' : 'done')}"></span>
+                    </span>
                     <span class="tp-day-route" th:id="${'route-day-' + entry.key}"></span>
                 </div>
                 <div class="tp-day-items">
+                    <!-- data-* attributes are read by plan-map.js to draw the markers -->
                     <div th:each="item : ${entry.value}" class="tp-stop-row plan-item"
-                         th:attr="draggable=${canModify}, data-item-id=${item.id}"
+                         th:classappend="${progress.visitedItemIds.contains(item.id)} ? 'tp-visited'"
+                         th:attr="data-item-id=${item.id}, data-visited=${progress.visitedItemIds.contains(item.id)}"
                          th:data-name="${item.name}" th:data-lat="${item.latitude}" th:data-lon="${item.longitude}"
                          th:data-day="${item.dayNumber}" th:data-order="${item.orderIndex}">
                         <span class="tp-stop" th:text="${item.orderIndex}">1</span>
                         <div class="flex-grow-1">
-                            <div th:text="${item.name}">Place</div>
+                            <div><span th:text="${item.name}">Place</span>
+                                <span class="tp-visited-label">· visited</span></div>
                             <div class="small text-muted" th:if="${item.note}" th:text="${item.note}">Note</div>
                         </div>
-                        <form th:if="${canModify}" th:action="@{/plans/{id}/items/{itemId}/delete(id=${plan.id}, itemId=${item.id})}"
-                              method="post" class="m-0">
-                            <button class="btn btn-link btn-sm text-danger p-0" type="submit">Remove</button>
-                        </form>
                     </div>
                     <div th:if="${#lists.isEmpty(entry.value)}" class="tp-stop-row small text-muted tp-empty-day">
-                        No places for this day yet.
+                        No places for this day.
                     </div>
                 </div>
-                <div th:if="${canModify}" class="tp-day-dropzone mx-2 mb-2"></div>
-            </div>
-
-            <div class="card card-body" id="add-item" th:if="${canModify}">
-                <h3 class="h6 mb-1">Add a place</h3>
-                <p class="small text-muted">Click an orange attraction on the map, or click anywhere on the map to mark your own spot.</p>
-                <form th:action="@{/plans/{id}/items(id=${plan.id})}" th:object="${itemForm}" method="post" novalidate>
-                    <input type="hidden" th:field="*{latitude}">
-                    <input type="hidden" th:field="*{longitude}">
-                    <input type="hidden" th:field="*{osmId}">
-                    <div class="mb-2">
-                        <label for="name" class="form-label">Place</label>
-                        <input th:field="*{name}" class="form-control" th:errorclass="is-invalid" placeholder="Pick a place on the map">
-                        <div class="invalid-feedback" th:errors="*{name}"></div>
-                        <div class="small text-danger" th:if="${#fields.hasErrors('latitude')}" th:errors="*{latitude}"></div>
-                        <div id="picked-coords" class="small text-muted"></div>
-                    </div>
-                    <div class="row g-2 mb-2">
-                        <div class="col">
-                            <label for="dayNumber" class="form-label">Day</label>
-                            <input th:field="*{dayNumber}" type="number" min="1" th:max="${plan.days}" class="form-control" th:errorclass="is-invalid">
-                            <div class="invalid-feedback" th:errors="*{dayNumber}"></div>
-                        </div>
-                        <div class="col">
-                            <label for="orderIndex" class="form-label">Order</label>
-                            <input th:field="*{orderIndex}" type="number" min="0" class="form-control" th:errorclass="is-invalid">
-                            <div class="invalid-feedback" th:errors="*{orderIndex}"></div>
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <label for="note" class="form-label">Note <span class="text-muted small">(optional)</span></label>
-                        <input th:field="*{note}" class="form-control" th:errorclass="is-invalid">
-                        <div class="invalid-feedback" th:errors="*{note}"></div>
-                    </div>
-                    <button class="btn btn-primary btn-sm" type="submit">Add to plan</button>
-                </form>
             </div>
         </div>
     </div>
@@ -118,5 +113,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script th:src="@{/js/plan-map.js}"></script>
+<script th:src="@{/js/plan-location.js}"></script>
 </body>
 </html>

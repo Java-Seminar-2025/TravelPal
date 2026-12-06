@@ -79,6 +79,7 @@ class PlanOwnershipTest {
         UUID itemId = publicPlan.getPlanItems().get(0).getId();
 
         mockMvc.perform(get(url + "/edit").with(stranger)).andExpect(status().isForbidden());
+        mockMvc.perform(get(url + "/edit/places").with(stranger)).andExpect(status().isForbidden());
         mockMvc.perform(editRequest(url, "Hacked").with(stranger)).andExpect(status().isForbidden());
         mockMvc.perform(post(url + "/items").with(csrf()).with(stranger)
                         .param("name", "Sneaky spot").param("latitude", "43.5").param("longitude", "16.4").param("dayNumber", "1").param("orderIndex", "2"))
@@ -111,7 +112,7 @@ class PlanOwnershipTest {
     @Test
     void ownerCanEditPlan() throws Exception {
         mockMvc.perform(editRequest("/plans/" + privatePlan.getId(), "Secret Trip v2").with(owner))
-                .andExpect(redirectedUrl("/plans/" + privatePlan.getId()));
+                .andExpect(redirectedUrl("/plans/" + privatePlan.getId() + "/edit/places"));   // step 2: places
 
         assertThat(planRepository.findById(privatePlan.getId()).orElseThrow().getTitle()).isEqualTo("Secret Trip v2");
     }

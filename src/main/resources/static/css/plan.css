@@ -112,3 +112,60 @@
     border-color: var(--day);
     background-color: rgba(37, 99, 235, 0.04);
 }
+/* The stop nearest to your location (plan-location.js) */
+.plan-item.tp-nearest {
+    background-color: #eef4ff;
+    box-shadow: inset 3px 0 0 #0d6efd;
+}
+
+/* "You" on the map (GPS or demo location) */
+.tp-me {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #0d6efd;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 2px rgba(13, 110, 253, .35), 0 1px 4px rgba(0, 0, 0, .4);
+}
+
+/* Visited stops (checked in): a check mark instead of the number, in the list and on the map */
+.plan-item.tp-visited .tp-stop,
+.tp-stop.tp-stop-visited {
+    font-size: 0;          /* hide the number... */
+    opacity: .75;
+}
+.plan-item.tp-visited .tp-stop::after,
+.tp-stop.tp-stop-visited::after {
+    content: "✓";          /* ...and show a check mark */
+    font-size: 14px;
+}
+.tp-visited-label {
+    display: none;
+    font-size: .8rem;
+    color: #198754;
+}
+.plan-item.tp-visited .tp-visited-label { display: inline; }
+.plan-item.tp-visited > .flex-grow-1 { color: #6c757d; }
+
+/* Days while playing a plan: "today", "🔒 later" (stops can't be checked in yet), "done" */
+.tp-day-state {
+    margin-left: .35rem;
+    font-size: .75rem;
+    color: #6c757d;
+}
+.tp-day-locked .tp-day-items { opacity: .5; }
+.tp-stop.tp-stop-locked { opacity: .45; }
+
+/* "1 · Details  2 · Places" steps above the plan editor pages */
+.tp-steps { display: flex; gap: .4rem; font-size: .8rem; }
+.tp-step {
+    padding: .15rem .6rem;
+    border-radius: 999px;
+    border: 1px solid #dee2e6;
+    color: #6c757d;
+    text-decoration: none;
+    background: #fff;
+}
+a.tp-step:hover { border-color: #0d6efd; color: #0d6efd; }
+.tp-step-current { background: #0d6efd; border-color: #0d6efd; color: #fff; }
+.tp-step-done { color: #198754; border-color: #198754; }
