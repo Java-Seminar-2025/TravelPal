@@ -28,6 +28,7 @@ public class PlanService {
 
     private final PlanRepository planRepository;
     private final UserRepository userRepository;
+    private final GamificationService gamificationService;
 
     @Transactional(readOnly = true)
     public List<Plan> getPublicPlans(String city) {
@@ -87,7 +88,11 @@ public class PlanService {
         plan.setOwner(getUserByUsername(username));
         plan.setAiGenerated(form.isAiGenerated());
         applyForm(plan, form);
-        return planRepository.save(plan);
+        Plan saved = planRepository.save(plan);
+        int earnedXp = GamificationService.XP_CREATE_PLAN
+                + (saved.getVisibility() == Plan.Visibility.PUBLIC ? GamificationService.XP_PUBLIC_PLAN_BONUS : 0);
+        gamificationService.awardXp(saved.getOwner().getId(), earnedXp);
+        return saved;
     }
 
     /** Changes title, city, days and visibility. The owner never changes, even when an admin edits. */
@@ -192,7 +197,11 @@ public class PlanService {
             copy.getPlanItems().add(itemCopy);
         }
 
-        return planRepository.save(copy);
+        Plan savedCopy = planRepository.save(copy);
+        if (!source.getOwner().getId().equals(savedCopy.getOwner().getId())) {
+            gamificationService.awardXp(source.getOwner().getId(), GamificationService.XP_PLAN_COPIED_BY_OTHER);
+        }
+        return savedCopy;
     }
 
     @Transactional

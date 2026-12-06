@@ -24,4 +24,8 @@ public interface PlanRepository extends JpaRepository<Plan, UUID> {
 
     @EntityGraph(attributePaths = {"owner", "planItems"})
     Optional<Plan> findWithDetailsById(UUID id);
+
+    long countByOwnerId(UUID ownerId);
+
+    long countByOwnerIdAndVisibility(UUID ownerId, Plan.Visibility visibility);
 }

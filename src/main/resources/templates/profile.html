@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Profile')}"></head>
+<body class="bg-light">
+<nav th:replace="~{fragments :: navbar}"></nav>
+
+<main class="container pb-5">
+    <div class="row g-4 align-items-start">
+        <!-- Lijevi stupac: korisnički podaci, level/XP progress bar i sažetak (2x2 kartice) -->
+        <div class="col-lg-4">
+            <div class="card card-body mb-3">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                        <h1 class="h4 mb-1" th:text="${user.username}">username</h1>
+                        <div class="text-muted small" th:text="${user.email}">user@example.com</div>
+                    </div>
+                    <span class="badge text-bg-secondary" th:text="${user.role}">USER</span>
+                </div>
+
+                <div th:if="${levelProgress != null}">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <div>
+                            <span class="badge text-bg-primary me-2"
+                                  th:text="${'Level ' + levelProgress.level}">Level 1</span>
+                            <strong th:text="${levelProgress.title}">Daytripper</strong>
+                        </div>
+                        <span class="small text-muted" th:text="${levelProgress.xp + ' XP'}">0 XP</span>
+                    </div>
+
+                    <div class="progress mb-2" style="height: 8px;">
+                        <div class="progress-bar" role="progressbar"
+                             th:style="${'width: ' + levelProgress.progressPercent + '%'}"
+                             th:attr="aria-valuenow=${levelProgress.progressPercent}"
+                             aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+
+                    <div class="small text-muted"
+                         th:text="${levelProgress.xpIntoLevel + ' / ' + levelProgress.xpNeededForNextLevel + ' XP to next level'}">
+                        0 / 200 XP to next level
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sažetak napretka: 2 reda po 2 prozorčića -->
+            <div class="row g-2 mb-4">
+                <div class="col-6">
+                    <div class="card card-body text-center py-3 h-100">
+                        <div class="small text-muted">Total XP</div>
+                        <div class="h5 mb-0" th:text="${levelProgress != null ? levelProgress.xp : 0}">0</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="card card-body text-center py-3 h-100">
+                        <div class="small text-muted">Badges</div>
+                        <div class="h5 mb-0"
+                             th:text="${(unlockedBadgesCount != null ? unlockedBadgesCount : 0) + ' / ' + (totalBadgesCount != null ? totalBadgesCount : 0)}">
+                            0 / 5
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="card card-body text-center py-3 h-100">
+                        <div class="small text-muted">Plans</div>
+                        <div class="h5 mb-0" th:text="${plansCount != null ? plansCount : 0}">0</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="card card-body text-center py-3 h-100">
+                        <div class="small text-muted">Cities</div>
+                        <div class="h5 mb-0" th:text="${distinctCitiesCount != null ? distinctCitiesCount : 0}">0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Desni stupac: bedževi, XP leaderboard i povijest aktivnosti -->
+        <div class="col-lg-8">
+            <!-- Bedževi -->
+            <div class="mb-4" th:if="${badges != null}">
+                <h2 class="h5 mb-3">Badges</h2>
+                <div class="row g-3">
+                    <div class="col-md-6" th:each="badge : ${badges}">
+                        <div class="card h-100"
+                             th:classappend="${badge.unlocked} ? 'border-primary' : 'opacity-50'">
+                            <div class="card-body d-flex align-items-start gap-3">
+                                <div class="fs-3" th:text="${badge.icon}">🏅</div>
+                                <div class="flex-grow-1">
+                                    <div class="d-flex justify-content-between align-items-center gap-2">
+                                        <strong th:text="${badge.title}">Badge Title</strong>
+                                        <span th:if="${badge.unlocked}" class="badge text-bg-success">Unlocked</span>
+                                        <span th:unless="${badge.unlocked}" class="badge text-bg-secondary">Locked</span>
+                                    </div>
+                                    <div class="small text-muted mt-1" th:text="${badge.description}">Description</div>
+                                    <div class="small text-primary mt-1"
+                                         th:if="${!badge.unlocked and badge.bonusXp > 0}"
+                                         th:text="${'+' + badge.bonusXp + ' XP bonus'}">
+                                        +20 XP bonus
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lokalna XP leaderboard tablica -->
+            <div class="mb-4" th:if="${leaderboard != null and !leaderboard.isEmpty()}">
+                <h2 class="h5 mb-3">XP Leaderboard</h2>
+                <div class="card">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                            <tr>
+                                <th style="width: 60px;">#</th>
+                                <th>Traveler</th>
+                                <th>Level</th>
+                                <th class="text-end">XP</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="entry : ${leaderboard}"
+                                th:classappend="${entry.currentUser} ? 'table-active fw-semibold' : ''">
+                                <td th:text="${entry.rank}">1</td>
+                                <td>
+                                    <span th:text="${entry.username}">user</span>
+                                    <span th:if="${entry.currentUser}" class="badge text-bg-primary ms-1">You</span>
+                                </td>
+                                <td th:text="${'Lv. ' + entry.level + ' · ' + entry.title}">Lv. 1 · Daytripper</td>
+                                <td class="text-end" th:text="${entry.xp}">0</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Povijest zadnjih aktivnosti -->
+            <div th:if="${activities != null}">
+                <h2 class="h5 mb-3">Recent Activity</h2>
+                <div class="card">
+                    <ul class="list-group list-group-flush" th:if="${!activities.isEmpty()}">
+                        <li class="list-group-item d-flex justify-content-between align-items-center"
+                            th:each="act : ${activities}">
+                            <div>
+                                <div th:text="${act.description}">Activity description</div>
+                                <div class="small text-muted"
+                                     th:text="${#temporals.format(act.createdAt, 'dd.MM.yyyy HH:mm')}">
+                                    06.12.2026 21:00
+                                </div>
+                            </div>
+                            <span th:if="${act.xpDelta > 0}"
+                                  class="badge text-bg-success"
+                                  th:text="${'+' + act.xpDelta + ' XP'}">+20 XP</span>
+                        </li>
+                    </ul>
+                    <div class="card-body text-muted small" th:if="${activities.isEmpty()}">
+                        No recent activity yet. Create a plan or earn badges to get started.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

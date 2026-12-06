@@ -2,6 +2,7 @@ package com.travelpal.web;
 
 import com.travelpal.entity.Plan;
 import com.travelpal.entity.PlanItem;
+import com.travelpal.service.GamificationService;
 import com.travelpal.service.PlanService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,7 @@ import java.util.UUID;
 public class PlanController {
 
     private final PlanService planService;
+    private final GamificationService gamificationService;
 
     @GetMapping
     public String listPlans(@RequestParam(required = false) String city,
@@ -37,6 +39,7 @@ public class PlanController {
         model.addAttribute("publicPlans", planService.getPublicPlans(city));
         model.addAttribute("myPlans", planService.getMyPlans(principal.getName()));
         model.addAttribute("cityFilter", city != null ? city : "");
+        model.addAttribute("levelProgress", gamificationService.getProgressForUsername(principal.getName()));
         return "plans/list";
     }
 
