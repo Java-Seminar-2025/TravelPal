@@ -37,6 +37,7 @@
             day: Number(row.dataset.day),
             order: Number(row.dataset.order),
             visited: row.dataset.visited === 'true',   // I have checked in here (plan-location.js)
+            locked: Boolean(row.closest('.tp-day-locked')),   // a later day than the one I'm on
             element: row            // the stop's row in the plan list (used to highlight it)
         }))
         .sort((a, b) => a.day - b.day || a.order - b.order);
@@ -45,18 +46,17 @@
     function stopIcon(stop) {
         return L.divIcon({
             className: '',
-            html: `<div class="tp-stop${stop.visited ? ' tp-stop-visited' : ''}" style="background:${colorFor(stop.day)}">${stop.order}</div>`,
+            html: `<div class="tp-stop${stop.visited ? ' tp-stop-visited' : ''}${stop.locked ? ' tp-stop-locked' : ''}" style="background:${colorFor(stop.day)}">${stop.order}</div>`,
             iconSize: [26, 26],
             iconAnchor: [13, 13]
         });
     }
 
-    // Marks a stop visited or not visited, on the map and in the plan list.
-    function setStopVisited(stop, visited) {
-        stop.visited = visited;
+    // Shows a stop's current state (stop.visited, stop.locked) on the map and in the plan list.
+    function refreshStop(stop) {
         stop.marker.setIcon(stopIcon(stop));
-        stop.element.classList.toggle('tp-visited', visited);
-        stop.element.dataset.visited = String(visited);
+        stop.element.classList.toggle('tp-visited', stop.visited);
+        stop.element.dataset.visited = String(stop.visited);
     }
 
     stops.forEach(stop => {
@@ -428,5 +428,5 @@
     }
 
     // Shared with plan-location.js (your live location and check-ins), which builds on this map.
-    window.TravelPalMap = {map, stops, setStatus, escapeHtml, setStopVisited};
+    window.TravelPalMap = {map, stops, setStatus, escapeHtml, refreshStop, colorFor};
 })();

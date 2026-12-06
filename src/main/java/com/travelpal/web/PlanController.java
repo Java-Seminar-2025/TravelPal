@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.security.Principal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -153,7 +154,7 @@ public class PlanController {
         model.addAttribute("itemsByDay", itemsByDay(plan));
         model.addAttribute("nextOrderByDay", nextOrderByDay(plan));
         model.addAttribute("demoLocation", demoLocationEnabled);
-        model.addAttribute("progress", adventureService.getProgress(plan, principal.getName()));   // my visited stops
+        model.addAttribute("progress", adventureService.getProgress(plan, LocalDate.now(), principal.getName()));   // my visited stops and day (the page then refreshes it with the browser's own date)
         return "plans/detail";
     }
 

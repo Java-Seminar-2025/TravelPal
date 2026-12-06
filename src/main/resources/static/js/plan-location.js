@@ -5,6 +5,8 @@
 // - The dashed circle around you is the check-in zone: an unvisited stop inside it is checked in automatically
 //   (POST /api/plans/{id}/items/{itemId}/check-in) and gets a check mark on the map and in the plan list.
 // - The nearest stop you haven't visited yet is named under the map and highlighted in the plan list.
+// - Days: you are on one day of the plan ("Day 1 of 3"). Only stops of that day (or earlier ones) can be checked in.
+//   "Continue with day N today" unlocks the next day early; at your own midnight the next day starts by itself.
 (function () {
     const ctx = window.TravelPalMap;
     if (!ctx) {
@@ -16,6 +18,8 @@
     const planId = progressBox ? progressBox.dataset.planId : null;
     const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
     const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
+    let currentDay = Number(document.getElementById('visit-day')?.textContent || 1);
+    const unlocked = stop => stop.day <= currentDay;   // the server applies the same rule
 
     const CHECK_IN_RADIUS_M = 40;      // how close you must be to a stop
     const MAX_GPS_ACCURACY_M = 100;    // worse GPS than this: we show you, but don't trust "you are at a stop"
@@ -103,9 +107,14 @@
         if (!stops.length) {
             return;
         }
-        // The next stop in plan order that isn't visited yet (or simply the next one when all are visited).
+        // The next stop in plan order that is unlocked and not visited yet (or simply the next one when all are visited).
         const order = stops.map((stop, i) => (demoStopIndex + 1 + i) % stops.length);
-        demoStopIndex = order.find(i => !stops[i].visited) ?? order[0];
+        const next = order.find(i => unlocked(stops[i]) && !stops[i].visited);
+        if (next === undefined && stops.some(s => !s.visited)) {
+            setStatus(dayDoneMessage());   // today's stops are done; later days are still locked
+            return;
+        }
+        demoStopIndex = next ?? order[0];
         const target = stops[demoStopIndex];
         // Land about 10 m before the stop: inside the check-in zone, but you can still see both markers.
         showPosition(target.lat - 0.00009, target.lon, 5);
@@ -167,7 +176,8 @@
         const nearest = nearestStop(lat, lon);
         if (!nearest) {
             userMarker.setTooltipContent('You are here');
-            setStatus(prefix + '🎉 You have visited every stop of this plan.' + gpsNote);
+            setStatus(prefix + (stops.some(s => !s.visited) ? dayDoneMessage()
+                : '🎉 You have visited every stop of this plan.') + gpsNote);
             return;
         }
         const label = `Day ${nearest.stop.day} · ${nearest.stop.order}. ${nearest.stop.name}`;
@@ -176,10 +186,10 @@
         setStatus(`${prefix}Nearest stop: ${label} (${formatDistance(nearest.meters)} away)${gpsNote}.`);
     }
 
-    /** The closest stop not visited yet, or null when every stop is visited. */
+    /** The closest unlocked stop not visited yet, or null when there is none. */
     function nearestStop(lat, lon) {
         return stops
-            .filter(stop => !stop.visited)
+            .filter(stop => unlocked(stop) && !stop.visited)
             .map(stop => ({stop, meters: map.distance([lat, lon], [stop.lat, stop.lon])}))
             .reduce((best, next) => (!best || next.meters < best.meters ? next : best), null);
     }
@@ -196,7 +206,7 @@
         if (!planId || accuracy > MAX_GPS_ACCURACY_M) {
             return;
         }
-        stops.filter(stop => !stop.visited && !pendingCheckIns.has(stop.itemId))
+        stops.filter(stop => unlocked(stop) && !stop.visited && !pendingCheckIns.has(stop.itemId))
             .filter(stop => map.distance([lat, lon], [stop.lat, stop.lon]) <= CHECK_IN_RADIUS_M)
             .forEach(stop => {
                 pendingCheckIns.add(stop.itemId);
@@ -209,8 +219,12 @@
             const response = await fetch(`/api/plans/${planId}/items/${stop.itemId}/check-in`, {
                 method: 'POST',
                 headers: jsonHeaders(),
-                body: JSON.stringify({latitude: lat, longitude: lon})
+                body: JSON.stringify({latitude: lat, longitude: lon, today: localDate()})
             });
+            if (response.status === 409) {
+                await refreshProgress();   // the stop belongs to a later day: our idea of "today" was out of date
+                return;
+            }
             if (!response.ok) {
                 return;   // e.g. 422: the server thinks you are too far; we try again on your next move
             }
@@ -226,22 +240,96 @@
         }
     }
 
-    /** Puts check marks on the visited stops and updates the "x / y stops visited" line. */
+    /** Shows the server's progress: check marks, locked days, "Day x of y", "x / y stops visited". */
     function showProgress(progress) {
+        currentDay = progress.currentDay;
         stops.forEach(stop => {
             const visited = progress.visitedItemIds.includes(stop.itemId);
-            if (visited !== stop.visited) {
-                ctx.setStopVisited(stop, visited);
+            const locked = !unlocked(stop);
+            if (visited !== stop.visited || locked !== stop.locked) {
+                stop.visited = visited;
+                stop.locked = locked;
+                ctx.refreshStop(stop);
             }
         });
+        document.querySelectorAll('.tp-day').forEach(block => {
+            const day = Number(block.dataset.day);
+            block.classList.toggle('tp-day-locked', day > currentDay);
+            const state = block.querySelector('.tp-day-state');
+            if (state) {
+                state.textContent = day === currentDay ? 'today' : day > currentDay ? '🔒 later' : 'done';
+            }
+        });
+        document.getElementById('visit-day').textContent = currentDay;
         document.getElementById('visit-count').textContent = `${progress.visitedCount} / ${progress.totalCount}`;
         document.getElementById('visit-done').hidden = !progress.completed;
-        document.getElementById('visit-reset').hidden = progress.visitedCount === 0;
+        document.getElementById('visit-reset').hidden = progress.visitedCount === 0 && currentDay === 1;
+        const nextDayButton = document.getElementById('visit-next-day');
+        nextDayButton.hidden = currentDay >= progress.totalDays;
+        nextDayButton.textContent = `Continue with day ${currentDay + 1} today`;
+
+        // A stop just got visited (or unlocked): move the "nearest stop" highlight to the right one.
+        if (userMarker) {
+            clearHighlight();
+            const nearest = nearestStop(userMarker.getLatLng().lat, userMarker.getLatLng().lng);
+            nearest?.stop.element.classList.add('tp-nearest');
+        }
+    }
+
+    async function refreshProgress() {
+        if (!planId) {
+            return;
+        }
+        const response = await fetch(`/api/plans/${planId}/progress?today=${localDate()}`, {headers: jsonHeaders()});
+        if (response.ok) {
+            showProgress(await response.json());
+        }
+    }
+
+    function dayDoneMessage() {
+        return `✓ Day ${currentDay} is done! Press "Continue with day ${currentDay + 1} today" to keep exploring, `
+            + 'or day ' + (currentDay + 1) + ' starts by itself at midnight.';
+    }
+
+    // "Continue with day N today": done early, so unlock the next day's stops now.
+    document.getElementById('visit-next-day')?.addEventListener('click', async () => {
+        const response = await fetch(`/api/plans/${planId}/next-day?today=${localDate()}`, {method: 'POST', headers: jsonHeaders()});
+        if (response.ok) {
+            showProgress(await response.json());
+            setStatus(`Day ${currentDay} unlocked: you can visit its stops today. Tomorrow will be day ${currentDay + 1}.`);
+            if (userMarker) {
+                describeNearestStop(userMarker.getLatLng().lat, userMarker.getLatLng().lng, 5);
+            }
+        }
+    });
+
+    // The page's day comes from the server's clock; ask again with this device's own date, then switch days
+    // at this device's midnight, also when the page just stays open.
+    refreshProgress();
+    scheduleMidnight();
+
+    function scheduleMidnight() {
+        const now = new Date();
+        const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 2);
+        setTimeout(async () => {
+            const before = currentDay;
+            await refreshProgress();
+            if (currentDay !== before) {
+                setStatus(`🌙 Midnight: day ${currentDay} has started. Its stops are unlocked now.`);
+            }
+            scheduleMidnight();
+        }, nextMidnight - now);
+    }
+
+    /** This device's date as yyyy-MM-dd (not toISOString(), which would give the UTC date). */
+    function localDate() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
     // "Start over": forget my visits on this plan.
     document.getElementById('visit-reset')?.addEventListener('click', async () => {
-        if (!confirm('Remove all your check marks on this plan and start over?')) {
+        if (!confirm('Remove all your check marks on this plan and start over from day 1?')) {
             return;
         }
         const response = await fetch(`/api/plans/${planId}/progress`, {method: 'DELETE', headers: jsonHeaders()});

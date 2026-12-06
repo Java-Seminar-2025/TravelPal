@@ -1,5 +1,7 @@
 package com.travelpal.web;
 
+import com.travelpal.service.LastDayReachedException;
+import com.travelpal.service.StopNotUnlockedException;
 import com.travelpal.service.TooFarFromStopException;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -18,6 +20,12 @@ public class WebExceptionHandler {
     @ExceptionHandler(NoSuchElementException.class)
     public void notFound(HttpServletResponse response) throws IOException {
         response.sendError(HttpServletResponse.SC_NOT_FOUND);
+    }
+
+    /** A check-in at a stop of a later day, or "next day" on the last day: 409 "Conflict". */
+    @ExceptionHandler({StopNotUnlockedException.class, LastDayReachedException.class})
+    public void conflict(RuntimeException e, HttpServletResponse response) throws IOException {
+        response.sendError(HttpServletResponse.SC_CONFLICT, e.getMessage());
     }
 
     /** A check-in from too far away: 422 "Unprocessable Content", with the distance in the message. */

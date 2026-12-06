@@ -49,24 +49,36 @@
             <h2 class="h5 mb-2">Plan</h2>
 
             <!-- My progress on this plan: updated live by plan-location.js when I check in at a stop -->
-            <div id="visit-progress" class="d-flex justify-content-between align-items-center small mb-3"
-                 th:if="${progress.totalCount > 0}" th:data-plan-id="${plan.id}">
+            <!-- Day N of M: only stops up to the current day can be checked in; midnight starts the next day -->
+            <div id="visit-progress" class="d-flex justify-content-between align-items-center flex-wrap gap-1 small mb-3"
+                 th:if="${progress.totalCount > 0}" th:data-plan-id="${plan.id}" th:data-total-days="${progress.totalDays}">
                 <span>
+                    <strong>Day <span id="visit-day" th:text="${progress.currentDay}">1</span>
+                        of <span th:text="${progress.totalDays}">1</span></strong> ·
                     <span class="text-success fw-semibold" id="visit-count"
                           th:text="${progress.visitedCount + ' / ' + progress.totalCount}">0 / 0</span>
                     stops visited
                     <span id="visit-done" class="ms-1" th:hidden="${!progress.completed}">🎉 plan completed!</span>
                 </span>
-                <button id="visit-reset" type="button" class="btn btn-link btn-sm p-0 text-muted"
-                        th:hidden="${progress.visitedCount == 0}">Start over</button>
+                <span class="d-flex gap-2">
+                    <button id="visit-next-day" type="button" class="btn btn-outline-primary btn-sm py-0"
+                            th:hidden="${progress.currentDay >= progress.totalDays}"
+                            th:text="${'Continue with day ' + (progress.currentDay + 1) + ' today'}">Continue with day 2 today</button>
+                    <button id="visit-reset" type="button" class="btn btn-link btn-sm p-0 text-muted"
+                            th:hidden="${progress.visitedCount == 0 and progress.currentDay == 1}">Start over</button>
+                </span>
             </div>
 
             <!-- One block per day; the color class matches the day's markers and route on the map -->
             <div th:each="entry : ${itemsByDay}" class="tp-day"
-                 th:classappend="${'tp-color-' + ((entry.key - 1) % 7)}"
+                 th:classappend="${'tp-color-' + ((entry.key - 1) % 7) + (progress.totalCount > 0 and entry.key > progress.currentDay ? ' tp-day-locked' : '')}"
                  th:attr="data-day=${entry.key}, data-next-order=${nextOrderByDay.get(entry.key)}">
                 <div class="tp-day-header">
-                    <span class="tp-day-title" th:text="${'Day ' + entry.key}">Day 1</span>
+                    <span>
+                        <span class="tp-day-title" th:text="${'Day ' + entry.key}">Day 1</span>
+                        <span class="tp-day-state" th:if="${progress.totalCount > 0}"
+                              th:text="${entry.key == progress.currentDay ? 'today' : (entry.key > progress.currentDay ? '🔒 later' : 'done')}"></span>
+                    </span>
                     <span class="tp-day-route" th:id="${'route-day-' + entry.key}"></span>
                 </div>
                 <div class="tp-day-items">

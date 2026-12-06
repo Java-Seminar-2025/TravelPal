@@ -146,3 +146,12 @@
 }
 .plan-item.tp-visited .tp-visited-label { display: inline; }
 .plan-item.tp-visited > .flex-grow-1 { color: #6c757d; }
+
+/* Days while playing a plan: "today", "🔒 later" (stops can't be checked in yet), "done" */
+.tp-day-state {
+    margin-left: .35rem;
+    font-size: .75rem;
+    color: #6c757d;
+}
+.tp-day-locked .tp-day-items { opacity: .5; }
+.tp-stop.tp-stop-locked { opacity: .45; }
