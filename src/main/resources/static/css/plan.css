@@ -112,3 +112,8 @@
     border-color: var(--day);
     background-color: rgba(37, 99, 235, 0.04);
 }
+/* The stop nearest to your location (plan-location.js) */
+.plan-item.tp-nearest {
+    background-color: #eef4ff;
+    box-shadow: inset 3px 0 0 #0d6efd;
+}
