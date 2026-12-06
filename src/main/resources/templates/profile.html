@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Profile')}"></head>
+<body class="bg-light">
+<nav th:replace="~{fragments :: navbar}"></nav>
+
+<main class="container pb-5" style="max-width: 720px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-1" th:text="${user.username}">username</h1>
+            <div class="text-muted small" th:text="${user.email}">user@example.com</div>
+        </div>
+        <span class="badge text-bg-secondary" th:text="${user.role}">USER</span>
+    </div>
+
+    <!-- Ovdje ide XP i level kartica -->
+    <div class="card card-body mb-4" th:if="${levelProgress != null}">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+            <div>
+                <span class="badge text-bg-primary me-2" th:text="${'Level ' + levelProgress.level}">Level 1</span>
+                <strong th:text="${levelProgress.title}">Daytripper</strong>
+            </div>
+            <span class="small text-muted"
+                  th:text="${levelProgress.xp + ' XP · ' + levelProgress.xpIntoLevel + '/' + levelProgress.xpNeededForNextLevel + ' to next level'}">
+                0 XP
+            </span>
+        </div>
+        <div class="progress" style="height: 8px;">
+            <div class="progress-bar" role="progressbar"
+                 th:style="${'width: ' + levelProgress.progressPercent + '%'}"
+                 th:attr="aria-valuenow=${levelProgress.progressPercent}"
+                 aria-valuemin="0" aria-valuemax="100"></div>
+        </div>
+    </div>
+
+    <div class="card card-body">
+        <div class="small text-muted">Created plans</div>
+        <div class="h4 mb-0" th:text="${plansCount}">0</div>
+    </div>
+</main>
+</body>
+</html>
