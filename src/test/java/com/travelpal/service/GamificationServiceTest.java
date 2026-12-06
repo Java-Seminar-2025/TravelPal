@@ -1,10 +1,12 @@
 package com.travelpal.service;
 
 import com.travelpal.dto.BadgeProgress;
+import com.travelpal.dto.LeaderboardEntry;
 import com.travelpal.dto.LevelProgress;
 import com.travelpal.entity.BadgeType;
 import com.travelpal.entity.Plan;
 import com.travelpal.entity.User;
+import com.travelpal.entity.UserActivity;
 import com.travelpal.repository.PlanRepository;
 import com.travelpal.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -146,5 +148,61 @@ class GamificationServiceTest {
                 BadgeType.GLOBETROTTER,
                 BadgeType.LEVEL_TWO
         );
+    }
+
+    @Test
+    void buildsLeaderboardSortedByXpDescendingWithCurrentUserFlag() {
+        User first = new User();
+        first.setUsername("top_explorer");
+        first.setEmail("top@example.com");
+        first.setPasswordHash("{noop}unused");
+        first.setRole(User.Role.USER);
+        first.setXp(500);
+        userRepository.save(first);
+
+        User second = new User();
+        second.setUsername("mid_traveler");
+        second.setEmail("mid@example.com");
+        second.setPasswordHash("{noop}unused");
+        second.setRole(User.Role.USER);
+        second.setXp(220);
+        userRepository.save(second);
+
+        List<LeaderboardEntry> board = gamificationService.getLeaderboard("mid_traveler", 10);
+
+        assertThat(board).isNotEmpty();
+        assertThat(board.get(0).username()).isEqualTo("top_explorer");
+        assertThat(board.get(0).rank()).isEqualTo(1);
+        assertThat(board.get(0).xp()).isEqualTo(500);
+        assertThat(board.get(0).currentUser()).isFalse();
+
+        LeaderboardEntry midEntry = board.stream()
+                .filter(e -> e.username().equals("mid_traveler"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(midEntry.currentUser()).isTrue();
+        assertThat(midEntry.level()).isEqualTo(2);
+    }
+
+    @Test
+    void recordsAndFetchesRecentActivitiesInDescendingOrder() {
+        User user = new User();
+        user.setUsername("activity_tester");
+        user.setEmail("activity@example.com");
+        user.setPasswordHash("{noop}unused");
+        user.setRole(User.Role.USER);
+        user.setXp(0);
+        User saved = userRepository.save(user);
+
+        gamificationService.recordActivity(saved, "PLAN_CREATED", "Created plan 'Split Walk'", 30);
+        gamificationService.recordActivity(saved, "BADGE_EARNED", "Earned badge 'First Steps'", 20);
+
+        List<UserActivity> activities = gamificationService.getRecentActivities("activity_tester", 10);
+
+        assertThat(activities).hasSize(2);
+        assertThat(activities.get(0).getDescription()).isEqualTo("Earned badge 'First Steps'");
+        assertThat(activities.get(0).getXpDelta()).isEqualTo(20);
+        assertThat(activities.get(1).getDescription()).isEqualTo("Created plan 'Split Walk'");
+        assertThat(activities.get(1).getXpDelta()).isEqualTo(30);
     }
 }

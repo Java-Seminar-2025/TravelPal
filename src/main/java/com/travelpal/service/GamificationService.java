@@ -1,12 +1,15 @@
 package com.travelpal.service;
 
 import com.travelpal.dto.BadgeProgress;
+import com.travelpal.dto.LeaderboardEntry;
 import com.travelpal.dto.LevelProgress;
 import com.travelpal.entity.*;
 import com.travelpal.repository.PlanRepository;
+import com.travelpal.repository.UserActivityRepository;
 import com.travelpal.repository.UserBadgeRepository;
 import com.travelpal.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +43,7 @@ public class GamificationService {
     private final UserRepository userRepository;
     private final PlanRepository planRepository;
     private final UserBadgeRepository userBadgeRepository;
+    private final UserActivityRepository userActivityRepository;
 
     public LevelProgress calculateProgress(int rawXp) {
         int xp = Math.max(0, rawXp);
@@ -185,5 +189,43 @@ public class GamificationService {
                         unlockedMap.get(b)
                 ))
                 .toList();
+    }
+
+    public List<LeaderboardEntry> getLeaderboard(String currentUsername, int limit) {
+        List<User> topUsers = userRepository.findLeaderboardUsers(PageRequest.of(0, Math.max(1, limit)));
+        List<LeaderboardEntry> result = new ArrayList<>();
+
+        for (int i = 0; i < topUsers.size(); i++) {
+            User u = topUsers.get(i);
+            int userXp = u.getXp() != null ? u.getXp() : 0;
+            LevelProgress progress = calculateProgress(userXp);
+            boolean isCurrent = u.getUsername() != null && u.getUsername().equals(currentUsername);
+
+            result.add(new LeaderboardEntry(
+                    i + 1,
+                    u.getUsername(),
+                    progress.level(),
+                    progress.title(),
+                    userXp,
+                    isCurrent
+            ));
+        }
+        return result;
+    }
+
+    public void recordActivity(User user, String activityType, String description, int xpDelta) {
+        UserActivity act = new UserActivity();
+        act.setUser(user);
+        act.setActivityType(activityType);
+        act.setDescription(description);
+        act.setXpDelta(xpDelta);
+        userActivityRepository.save(act);
+    }
+
+    public List<UserActivity> getRecentActivities(String username, int limit) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new NoSuchElementException("User not found: " + username));
+        return userActivityRepository.findByUserIdOrderByCreatedAtDesc(
+                user.getId(), PageRequest.of(0, Math.max(1, limit)));
     }
 }
