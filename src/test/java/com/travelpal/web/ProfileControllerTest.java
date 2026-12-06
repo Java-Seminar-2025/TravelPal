@@ -46,10 +46,10 @@ class ProfileControllerTest {
     }
 
     @Test
-    void authenticatedUserSeesProfileAndLevelProgress() throws Exception {
+    void authenticatedUserSeesProfileLevelProgressAndBadges() throws Exception {
         mockMvc.perform(get("/profile").with(user("profile_tester").roles("USER")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("profile"))
-                .andExpect(model().attributeExists("user", "levelProgress", "plansCount"));
+                .andExpect(model().attributeExists("user", "levelProgress", "plansCount", "badges"));
     }
 }

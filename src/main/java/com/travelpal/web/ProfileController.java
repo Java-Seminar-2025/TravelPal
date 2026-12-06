@@ -24,6 +24,7 @@ public class ProfileController {
         model.addAttribute("user", userService.getRequiredUser(username));
         model.addAttribute("levelProgress", gamificationService.getProgressForUsername(username));
         model.addAttribute("plansCount", planService.getMyPlans(username).size());
+        model.addAttribute("badges", gamificationService.getBadgesForUsername(username));
         return "profile";
     }
 }
