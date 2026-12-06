@@ -1,5 +1,6 @@
 package com.travelpal.web;
 
+import com.travelpal.service.TooFarFromStopException;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -17,5 +18,11 @@ public class WebExceptionHandler {
     @ExceptionHandler(NoSuchElementException.class)
     public void notFound(HttpServletResponse response) throws IOException {
         response.sendError(HttpServletResponse.SC_NOT_FOUND);
+    }
+
+    /** A check-in from too far away: 422 "Unprocessable Content", with the distance in the message. */
+    @ExceptionHandler(TooFarFromStopException.class)
+    public void tooFar(TooFarFromStopException e, HttpServletResponse response) throws IOException {
+        response.sendError(422, e.getMessage());
     }
 }
