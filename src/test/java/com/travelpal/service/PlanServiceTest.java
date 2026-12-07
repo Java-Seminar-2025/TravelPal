@@ -1,8 +1,6 @@
 package com.travelpal.service;
 
-import com.travelpal.entity.Plan;
-import com.travelpal.entity.PlanItem;
-import com.travelpal.entity.User;
+import com.travelpal.entity.*;
 import com.travelpal.repository.PlanRepository;
 import com.travelpal.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +33,9 @@ class PlanServiceTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private GamificationService gamificationService;
 
     private Plan plan;
     private PlanItem firstItem;
@@ -120,5 +121,49 @@ class PlanServiceTest {
         item.setDayNumber(day);
         item.setOrderIndex(order);
         return item;
+    }
+
+    @Test
+    void copyingAnotherUsersPublicPlanAwardsXpAndRecordsActivityForOriginalOwner() {
+        User owner = new User();
+        owner.setUsername("plan_author");
+        owner.setEmail("author@example.com");
+        owner.setPasswordHash("{noop}unused");
+        owner.setRole(User.Role.USER);
+        owner.setXp(0);
+        User savedOwner = userRepository.save(owner);
+
+        User copier = new User();
+        copier.setUsername("plan_copier");
+        copier.setEmail("copier@example.com");
+        copier.setPasswordHash("{noop}unused");
+        copier.setRole(User.Role.USER);
+        copier.setXp(0);
+        userRepository.save(copier);
+
+        Plan source = new Plan();
+        source.setOwner(savedOwner);
+        source.setTitle("Split Weekend");
+        source.setCity("Split");
+        source.setDays(2);
+        source.setVisibility(Plan.Visibility.PUBLIC);
+        Plan savedSource = planRepository.save(source);
+
+        Plan copied = planService.copyPublicPlan(savedSource.getId(), "plan_copier");
+
+        assertThat(copied.getOwner().getUsername()).isEqualTo("plan_copier");
+        assertThat(copied.getCopiedFrom().getId()).isEqualTo(savedSource.getId());
+
+        User updatedOwner = userRepository.findById(savedOwner.getId()).orElseThrow();
+        int expectedXp = GamificationService.XP_PLAN_COPIED_BY_OTHER
+                + BadgeType.FIRST_PLAN.getBonusXp()
+                + BadgeType.PUBLIC_CREATOR.getBonusXp();
+        assertThat(updatedOwner.getXp()).isEqualTo(expectedXp);
+
+        List<UserActivity> ownerActivities = gamificationService.getRecentActivities("plan_author", 10);
+        assertThat(ownerActivities)
+                .anyMatch(act -> act.getXpDelta() == GamificationService.XP_PLAN_COPIED_BY_OTHER
+                        && act.getDescription().contains("Split Weekend")
+                        && act.getDescription().contains("plan_copier"));
     }
 }

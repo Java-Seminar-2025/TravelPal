@@ -99,9 +99,20 @@ public class PlanService {
         plan.setAiGenerated(form.isAiGenerated());
         applyForm(plan, form);
         Plan saved = planRepository.save(plan);
+
         int earnedXp = GamificationService.XP_CREATE_PLAN
                 + (saved.getVisibility() == Plan.Visibility.PUBLIC ? GamificationService.XP_PUBLIC_PLAN_BONUS : 0);
-        gamificationService.awardXp(saved.getOwner().getId(), earnedXp);
+
+        User owner = saved.getOwner();
+        gamificationService.awardXp(owner.getId(), earnedXp);
+        gamificationService.recordActivity(
+                owner,
+                "PLAN_CREATED",
+                "Created plan '" + saved.getTitle() + "'",
+                earnedXp
+        );
+        gamificationService.evaluateBadges(owner.getId());
+
         return saved;
     }
 
@@ -209,7 +220,15 @@ public class PlanService {
 
         Plan savedCopy = planRepository.save(copy);
         if (!source.getOwner().getId().equals(savedCopy.getOwner().getId())) {
-            gamificationService.awardXp(source.getOwner().getId(), GamificationService.XP_PLAN_COPIED_BY_OTHER);
+            User sourceOwner = source.getOwner();
+            gamificationService.awardXp(sourceOwner.getId(), GamificationService.XP_PLAN_COPIED_BY_OTHER);
+            gamificationService.recordActivity(
+                    sourceOwner,
+                    "PLAN_COPIED",
+                    "Plan '" + source.getTitle() + "' was copied by " + savedCopy.getOwner().getUsername(),
+                    GamificationService.XP_PLAN_COPIED_BY_OTHER
+            );
+            gamificationService.evaluateBadges(sourceOwner.getId());
         }
         return savedCopy;
     }

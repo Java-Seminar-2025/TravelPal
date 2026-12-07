@@ -86,16 +86,15 @@ public class GamificationService {
 
     @Transactional
     public LevelProgress awardXp(UUID userId, int points) {
-        if (points <= 0) {
-            User user = userRepository.findById(userId)
-                    .orElseThrow(() -> new NoSuchElementException("User not found: " + userId));
-            return calculateProgress(user.getXp() != null ? user.getXp() : 0);
-        }
-
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new NoSuchElementException("User not found: " + userId));
 
-        int updatedXp = (user.getXp() != null ? user.getXp() : 0) + points;
+        int currentXp = user.getXp() != null ? user.getXp() : 0;
+        if (points <= 0) {
+            return calculateProgress(currentXp);
+        }
+
+        int updatedXp = currentXp + points;
         user.setXp(updatedXp);
         userRepository.save(user);
 
@@ -144,11 +143,21 @@ public class GamificationService {
 
         int bonusTotal = newlyAwarded.stream().mapToInt(BadgeType::getBonusXp).sum();
         if (bonusTotal > 0) {
-            user.setXp((user.getXp() != null ? user.getXp() : 0) + bonusTotal);
+            int updatedXp = (user.getXp() != null ? user.getXp() : 0) + bonusTotal;
+            user.setXp(updatedXp);
             userRepository.save(user);
-            if (user.getXp() >= 200) {
+            if (updatedXp >= 200) {
                 tryAward(user, BadgeType.LEVEL_TWO, newlyAwarded);
             }
+        }
+
+        for (BadgeType badge : newlyAwarded) {
+            recordActivity(
+                    user,
+                    "BADGE_EARNED",
+                    "Unlocked badge '" + badge.getTitle() + "'",
+                    badge.getBonusXp()
+            );
         }
 
         return newlyAwarded;
@@ -164,10 +173,12 @@ public class GamificationService {
         newlyAwarded.add(badge);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<BadgeProgress> getBadgesForUsername(String username) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new NoSuchElementException("User not found: " + username));
+
+        evaluateBadges(user.getId());
 
         Map<BadgeType, LocalDateTime> unlockedMap = new EnumMap<>(BadgeType.class);
         for (UserBadge ub : userBadgeRepository.findAllByIdUserIdOrderByAwardedAtAsc(user.getId())) {
@@ -191,6 +202,7 @@ public class GamificationService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<LeaderboardEntry> getLeaderboard(String currentUsername, int limit) {
         List<User> topUsers = userRepository.findLeaderboardUsers(PageRequest.of(0, Math.max(1, limit)));
         List<LeaderboardEntry> result = new ArrayList<>();
@@ -213,6 +225,7 @@ public class GamificationService {
         return result;
     }
 
+    @Transactional
     public void recordActivity(User user, String activityType, String description, int xpDelta) {
         UserActivity act = new UserActivity();
         act.setUser(user);
@@ -222,6 +235,7 @@ public class GamificationService {
         userActivityRepository.save(act);
     }
 
+    @Transactional(readOnly = true)
     public List<UserActivity> getRecentActivities(String username, int limit) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new NoSuchElementException("User not found: " + username));
