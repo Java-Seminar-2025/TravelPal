@@ -215,6 +215,9 @@ public class PlanService {
             itemCopy.setDayNumber(srcItem.getDayNumber());
             itemCopy.setOrderIndex(srcItem.getOrderIndex());
             itemCopy.setNote(srcItem.getNote());
+            itemCopy.setAiDescription(srcItem.getAiDescription());   // a copy reuses the descriptions: no new AI calls
+            itemCopy.setAiDescriptionModel(srcItem.getAiDescriptionModel());
+            itemCopy.setAiDescriptionCreatedAt(srcItem.getAiDescriptionCreatedAt());
             copy.getPlanItems().add(itemCopy);
         }
 

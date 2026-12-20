@@ -96,6 +96,23 @@ class PlanOwnershipTest {
     // --- owner ---
 
     @Test
+    void copyingAPlanKeepsTheAiDescriptionsOfItsStops() throws Exception {
+        PlanItem stop = publicPlan.getPlanItems().get(0);
+        stop.setAiDescription("The palace of a Roman emperor, built around 300 AD.");
+        stop.setAiDescriptionModel("gemini-3.5-flash-lite");
+        planRepository.saveAndFlush(publicPlan);
+
+        mockMvc.perform(post("/plans/" + publicPlan.getId() + "/copy").with(csrf()).with(stranger))
+                .andExpect(status().is3xxRedirection());
+
+        Plan copy = planRepository.findAll().stream()
+                .filter(p -> p.getCopiedFrom() != null && p.getCopiedFrom().getId().equals(publicPlan.getId()))
+                .findFirst().orElseThrow();
+        assertThat(copy.getPlanItems().get(0).getAiDescription()).isEqualTo("The palace of a Roman emperor, built around 300 AD.");
+        assertThat(copy.getPlanItems().get(0).getAiDescriptionModel()).isEqualTo("gemini-3.5-flash-lite");
+    }
+
+    @Test
     void newPlanAlwaysBelongsToLoggedInUser() throws Exception {
         mockMvc.perform(post("/plans").with(csrf()).with(stranger)
                         .param("title", "Zagreb Day").param("city", "Zagreb").param("cityLatitude", "43.51").param("cityLongitude", "16.44").param("days", "1")

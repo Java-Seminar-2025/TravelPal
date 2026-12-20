@@ -6,6 +6,7 @@ import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -48,6 +49,17 @@ public class PlanItem {
 
     @Column(length = 500)
     private String note;
+
+    /** AI-written "what you are looking at" text, generated once when first needed (null until then). */
+    @Column(name = "ai_description", length = 2000)
+    private String aiDescription;
+
+    /** Which model wrote aiDescription, e.g. "gemini-3.5-flash-lite" ("demo" when no API key was set). */
+    @Column(name = "ai_description_model", length = 60)
+    private String aiDescriptionModel;
+
+    @Column(name = "ai_description_created_at")
+    private LocalDateTime aiDescriptionCreatedAt;
 
     @OneToMany(mappedBy = "planItem", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Visit> visits = new ArrayList<>();
