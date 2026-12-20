@@ -1,5 +1,6 @@
 package com.travelpal.web;
 
+import com.travelpal.dto.PlacePhoto;
 import com.travelpal.entity.Plan;
 import com.travelpal.entity.PlanItem;
 import com.travelpal.entity.User;
@@ -7,6 +8,8 @@ import com.travelpal.repository.PlanRepository;
 import com.travelpal.repository.UserRepository;
 import com.travelpal.service.AiUnavailableException;
 import com.travelpal.service.GeminiClient;
+import com.travelpal.service.PhotosUnavailableException;
+import com.travelpal.service.WikimediaClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,17 +20,20 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** GET /api/plans/{planId}/items/{itemId}/description: JSON, permissions, and what happens when the AI is down. */
+/** GET /api/plans/{planId}/items/{itemId}/description and /photos: JSON, permissions, and what happens when the AI is down. */
 @ActiveProfiles("test")
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -43,6 +49,8 @@ class PlaceDescriptionApiTest {
 
     @MockitoBean
     GeminiClient gemini;   // fake Gemini: no internet, no API key
+    @MockitoBean
+    WikimediaClient wikimedia;   // fake Wikimedia Commons
 
     private Plan plan;
     private PlanItem palace;
@@ -121,6 +129,42 @@ class PlaceDescriptionApiTest {
     @Test
     void needsLogin() throws Exception {
         mockMvc.perform(get(url(palace.getId()))).andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    void returnsThePhotosOfAStop() throws Exception {
+        when(wikimedia.findPhotos(eq("Diocletian's Palace"), eq("Split"), eq(43.508505), eq(16.440249))).thenReturn(List.of(
+                new PlacePhoto("https://img.test/palace.jpg", "https://commons.test/wiki/File:Palace.jpg", "Ana", "CC BY-SA 4.0")));
+
+        mockMvc.perform(get(photosUrl(palace.getId())).with(user("visitor")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].imageUrl").value("https://img.test/palace.jpg"))
+                .andExpect(jsonPath("$[0].pageUrl").value("https://commons.test/wiki/File:Palace.jpg"))
+                .andExpect(jsonPath("$[0].author").value("Ana"))
+                .andExpect(jsonPath("$[0].license").value("CC BY-SA 4.0"));
+    }
+
+    @Test
+    void photosFollowTheSameRulesAsThePlan() throws Exception {
+        mockMvc.perform(get(photosUrl(UUID.randomUUID())).with(user("explorer"))).andExpect(status().isNotFound());
+
+        plan.setVisibility(Plan.Visibility.PRIVATE);
+        planRepository.saveAndFlush(plan);
+        mockMvc.perform(get(photosUrl(palace.getId())).with(user("visitor"))).andExpect(status().isForbidden());
+        mockMvc.perform(get(photosUrl(palace.getId())).with(user("explorer"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void whenCommonsIsDownThePhotosAnswerIs503() throws Exception {
+        when(wikimedia.findPhotos(anyString(), anyString(), any(), any()))
+                .thenThrow(new PhotosUnavailableException("busy", null));
+
+        mockMvc.perform(get(photosUrl(palace.getId())).with(user("explorer")))
+                .andExpect(status().isServiceUnavailable());
+    }
+
+    private String photosUrl(UUID itemId) {
+        return "/api/plans/" + plan.getId() + "/items/" + itemId + "/photos";
     }
 
     private String url(UUID itemId) {
