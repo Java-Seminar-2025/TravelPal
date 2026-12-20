@@ -5,8 +5,6 @@
 // - The dashed circle around you is the check-in zone: an unvisited stop inside it is checked in automatically
 //   (POST /api/plans/{id}/items/{itemId}/check-in) and gets a check mark on the map and in the plan list.
 // - The nearest stop you haven't visited yet is named under the map and highlighted in the plan list.
-// - Arriving at a stop opens a popup with a short AI-written description of what you are looking at
-//   (GET /api/plans/{id}/items/{itemId}/description, Gemini). Visited stops show it again when clicked.
 // - Days: you are on one day of the plan ("Day 1 of 3"). Only stops of that day (or earlier ones) can be checked in.
 //   "Continue with day N today" unlocks the next day early; at your own midnight the next day starts by itself.
 (function () {
@@ -232,7 +230,6 @@
             }
             const progress = await response.json();
             showProgress(progress);
-            showDescription(stop, true);   // "You've reached ...": what you are looking at
             setStatus(progress.completed
                 ? `✓ Checked in at ${stop.name}. 🎉 You have visited every stop of this plan!`
                 : `✓ Checked in at ${stop.name} (${progress.visitedCount} / ${progress.totalCount} stops visited).`);
@@ -349,74 +346,6 @@
             headers[csrfHeader] = csrfToken;
         }
         return headers;
-    }
-
-    // ---- AI descriptions of the stops ("what you are looking at") ----
-
-    const descriptions = new Map();   // itemId -> description JSON, so each one is fetched once per page
-
-    /** Opens a popup on the stop with its description; arrived=true right after checking in there. */
-    async function showDescription(stop, arrived) {
-        const box = document.createElement('div');
-        box.className = 'tp-desc';
-        const title = document.createElement('strong');
-        title.textContent = (arrived ? "📍 You've reached " : '') + stop.name;
-        const body = document.createElement('p');
-        body.className = 'tp-desc-text';
-        const note = document.createElement('div');
-        note.className = 'tp-desc-note';
-        box.append(title, body, note);
-        L.popup({maxWidth: 300, autoPanPadding: [30, 30]}).setLatLng([stop.lat, stop.lon]).setContent(box).openOn(map);
-
-        const cached = descriptions.get(stop.itemId);
-        if (cached) {
-            fill(cached);
-            return;
-        }
-        body.textContent = 'Loading a short description…';
-        body.classList.add('text-muted');
-        try {
-            const response = await fetch(`/api/plans/${planId}/items/${stop.itemId}/description`, {headers: jsonHeaders()});
-            if (!response.ok) {
-                throw new Error('HTTP ' + response.status);
-            }
-            const description = await response.json();
-            descriptions.set(stop.itemId, description);
-            fill(description);
-        } catch (e) {
-            body.textContent = 'The description is not available right now.';
-            const retry = document.createElement('button');
-            retry.type = 'button';
-            retry.className = 'btn btn-link btn-sm p-0';
-            retry.textContent = 'Try again';
-            retry.addEventListener('click', () => showDescription(stop, arrived));
-            note.replaceChildren(retry);
-        }
-
-        function fill(description) {
-            body.classList.remove('text-muted');
-            body.textContent = description.description;
-            note.textContent = description.demo
-                ? 'Demo text (Gemini is not set up)'
-                : `Written by AI (${description.model}), may contain mistakes.`;
-        }
-    }
-
-    // Visited stops: clicking their marker or their row in the plan list shows the description again.
-    if (planId) {
-        stops.forEach(stop => {
-            stop.marker.on('click', () => {
-                if (stop.visited) {
-                    showDescription(stop, false);
-                }
-            });
-            stop.element.addEventListener('click', e => {
-                if (stop.visited && !e.target.closest('button, a, form')) {
-                    showDescription(stop, false);
-                    map.panTo([stop.lat, stop.lon]);
-                }
-            });
-        });
     }
 
     // ---- Small helpers ----

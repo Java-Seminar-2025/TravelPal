@@ -26,8 +26,8 @@ public class PlaceDescriptionService {
     static final int MAX_LENGTH = 2000;   // the ai_description column (V6)
 
     static final String INSTRUCTIONS = """
-            You are a friendly local tour guide. A traveller is standing at the place described below.
-            Write 3 to 4 short sentences (at most 90 words) in English about what they are looking at:
+            You are a friendly local tour guide. A traveller is visiting, or about to visit, the place described below.
+            Write 3 to 4 short sentences (at most 90 words) in English about what they will see there:
             what the place is, one interesting historical or cultural fact, and one thing to look out for.
             Only use well-known facts. If you do not know this exact place, say briefly what kind of place it
             most likely is from its name and city, and do not invent dates, names or numbers.
@@ -81,7 +81,7 @@ public class PlaceDescriptionService {
     }
 
     private static String demoText(Plan plan, PlanItem item) {
-        return "You have reached " + item.getName() + " in " + plan.getCity() + ". "
+        return item.getName() + " is one of the stops of this plan in " + plan.getCity() + ". "
                 + "(Demo text: an AI-written description of this place appears here once Gemini is set up, "
                 + "with GEMINI_API_KEY and API_MOCK=false.)";
     }

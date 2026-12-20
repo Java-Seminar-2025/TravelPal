@@ -36,9 +36,28 @@
     <div class="row g-4">
         <!-- Map: the plan's stops and walking routes, plus my location and check-ins (plan-location.js) -->
         <div class="col-lg-7">
-            <div id="map" class="border rounded" style="height: 520px"
-                 th:data-city="${plan.city}" th:data-lat="${plan.cityLatitude}" th:data-lon="${plan.cityLongitude}"
-                 data-editing="false" th:data-demo-location="${demoLocation}"></div>
+            <div class="tp-map-wrap">
+                <div id="map" class="border rounded" style="height: 520px"
+                     th:data-city="${plan.city}" th:data-lat="${plan.cityLatitude}" th:data-lon="${plan.cityLongitude}"
+                     data-editing="false" th:data-demo-location="${demoLocation}"></div>
+                <!-- "About this place": covers the map, opened by a stop's ⓘ button or its dot (plan-info.js) -->
+                <section id="place-info" class="tp-info border rounded shadow-sm" th:data-plan-id="${plan.id}"
+                         aria-labelledby="place-info-title" hidden>
+                    <div class="tp-info-header">
+                        <div class="flex-grow-1">
+                            <h2 id="place-info-title" class="tp-info-title">Place</h2>
+                            <div id="place-info-sub" class="tp-info-sub"></div>
+                        </div>
+                        <button id="place-info-close" type="button" class="btn-close" aria-label="Close"></button>
+                    </div>
+                    <div class="tp-info-body">
+                        <p id="place-info-text" class="tp-info-text"></p>
+                        <div id="place-info-note" class="tp-info-note"></div>
+                        <div id="place-info-photos" class="tp-info-photos"></div>
+                        <p id="place-info-photos-note" class="small text-muted mt-2 mb-0"></p>
+                    </div>
+                </section>
+            </div>
             <p id="route-credit" class="small text-muted mt-2 mb-1" hidden>
                 Walking routes: <a href="https://routing.openstreetmap.de/" target="_blank" rel="noopener">FOSSGIS OSRM</a>,
                 OpenStreetMap data. Always check the way on site.
@@ -97,7 +116,8 @@
                          th:data-day="${item.dayNumber}" th:data-order="${item.orderIndex}">
                         <span class="tp-stop" th:text="${item.orderIndex}">1</span>
                         <div class="flex-grow-1">
-                            <div><span th:text="${item.name}">Place</span>
+                            <div><span th:text="${item.name}">Place</span><button type="button" class="tp-info-btn"
+                                    th:title="${'About ' + item.name}" th:aria-label="${'About ' + item.name}">i</button>
                                 <span class="tp-visited-label">· visited</span></div>
                             <div class="small text-muted" th:if="${item.note}" th:text="${item.note}">Note</div>
                         </div>
@@ -114,5 +134,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script th:src="@{/js/plan-map.js}"></script>
 <script th:src="@{/js/plan-location.js}"></script>
+<script th:src="@{/js/plan-info.js}"></script>
 </body>
 </html>

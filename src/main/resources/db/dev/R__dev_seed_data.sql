@@ -30,6 +30,10 @@ UPDATE plans SET city_latitude = 41.893320, city_longitude =  12.482932 WHERE ti
 UPDATE plans SET city_latitude = 43.769795, city_longitude =  11.255640 WHERE title = 'Florence in 3 Days'       AND city_latitude IS NULL;
 UPDATE plans SET city_latitude = 43.511638, city_longitude =  16.439966 WHERE title = 'Split Old Town & Marjan'  AND city_latitude IS NULL;
 
+-- The Split square is called Peristil locally (older databases had the English "Peristyle"; its saved AI text is dropped).
+UPDATE plan_items SET name = 'Peristil', ai_description = NULL, ai_description_model = NULL, ai_description_created_at = NULL
+WHERE name = 'Peristyle' AND plan_id IN (SELECT id FROM plans WHERE title = 'Split Old Town & Marjan');
+
 -- Stops for the Florence and Split demo plans (coordinates and ids from OpenStreetMap).
 INSERT INTO plan_items (id, plan_id, name, latitude, longitude, osm_id, day_number, order_index, note)
 SELECT gen_random_uuid(), p.id, i.name, i.lat, i.lon, i.osm_id, i.day_number, i.order_index, i.note
@@ -43,7 +47,7 @@ FROM (VALUES
     ('Florence in 3 Days', 'Basilica di Santa Croce',             43.768365, 11.263020, 'w777563049', 3, 1, NULL),
     ('Florence in 3 Days', 'Piazzale Michelangelo',               43.762828, 11.264993, 'w233265215', 3, 2, 'Sunset view over the city'),
     ('Split Old Town & Marjan', 'Diocletian''s Palace',           43.508505, 16.440249, 'w124205148', 1, 1, NULL),
-    ('Split Old Town & Marjan', 'Peristyle',                      43.508239, 16.440169, 'w29704912',  1, 2, NULL),
+    ('Split Old Town & Marjan', 'Peristil',                       43.508239, 16.440169, 'w29704912',  1, 2, NULL),
     ('Split Old Town & Marjan', 'Cathedral of Saint Domnius',     43.508047, 16.440428, 'w272588434', 1, 3, 'Climb the bell tower'),
     ('Split Old Town & Marjan', 'Statue of Grgur Ninski',         43.509432, 16.440794, 'n4221604987',1, 4, 'Rub his toe for luck'),
     ('Split Old Town & Marjan', 'Riva Promenade',                 43.507797, 16.438172, 'r10034116',  2, 1, NULL),
