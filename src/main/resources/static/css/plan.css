@@ -169,3 +169,9 @@
 a.tp-step:hover { border-color: #0d6efd; color: #0d6efd; }
 .tp-step-current { background: #0d6efd; border-color: #0d6efd; color: #fff; }
 .tp-step-done { color: #198754; border-color: #198754; }
+
+/* Popup with the AI description of a stop (plan-location.js) */
+.tp-desc .tp-desc-text { margin: .4rem 0 .3rem; line-height: 1.4; }
+.tp-desc .tp-desc-note { font-size: .75rem; color: #6c757d; }
+.plan-item.tp-visited { cursor: pointer; }
+.plan-item.tp-visited:hover { background-color: #f8f9fa; }
