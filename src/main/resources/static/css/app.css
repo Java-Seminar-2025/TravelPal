@@ -1,0 +1,46 @@
+/* Site-wide styles, loaded on every page (fragments :: head). Page-specific styles stay in their own files (plan.css).
+   Breakpoints follow Bootstrap: phone < 576px, large phone 576px+, tablet (md) 768px+, desktop (lg) 992px+. */
+
+/* ---- Navbar ---- */
+.tp-nav-links {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+/* Phones: the ☰ menu opens a column of big, full-width links that are easy to tap */
+@media (max-width: 767.98px) {
+    .tp-nav-links {
+        flex-direction: column;
+        align-items: stretch;
+        gap: .25rem;
+        padding: .5rem 0 .25rem;
+    }
+    .tp-nav-links .btn {
+        width: 100%;
+        text-align: start;
+        padding: .6rem .75rem;
+        font-size: 1rem;
+    }
+    .tp-nav-links .btn-link { text-decoration: none; }
+    .tp-nav-user {
+        order: -1;                /* "logged in as" first, above the links */
+        padding: 0 .75rem .25rem;
+    }
+    .tp-nav-user::before { content: "Logged in as "; }
+}
+
+/* ---- Phones ---- */
+@media (max-width: 575.98px) {
+    /* iOS zooms into any input smaller than 16px when it gets focus; keep inputs at 16px on phones */
+    .form-control, .form-control-sm, .form-select { font-size: 16px; }
+
+    /* Search / filter forms take the whole row under their heading */
+    .tp-filter { width: 100%; }
+    .tp-filter .form-control { flex: 1; }
+
+    h1.h3 { font-size: 1.4rem; }
+}
+
+/* Long words (city names, place names) wrap instead of pushing the page sideways */
+h1, h2, h3, .card-title { overflow-wrap: anywhere; }
