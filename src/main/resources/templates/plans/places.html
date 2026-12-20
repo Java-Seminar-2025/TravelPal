@@ -10,9 +10,9 @@
 <main class="container pb-5">
     <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
 
-    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3 mb-lg-4">
         <div>
-            <div class="tp-steps mb-2">
+            <div class="tp-steps flex-wrap mb-2">
                 <a th:href="@{/plans/{id}/edit(id=${plan.id})}" class="tp-step tp-step-done">1 · Details ✓</a>
                 <span class="tp-step tp-step-current">2 · Places</span>
             </div>
@@ -29,8 +29,9 @@
 
     <div class="row g-4">
         <!-- Map: the plan's stops plus attractions in the city (orange); click one, or anywhere, to add it -->
+        <!-- On phones and portrait tablets the map is shorter (css/plan.css), so the list and the form stay close -->
         <div class="col-lg-7">
-            <div id="map" class="border rounded" style="height: 520px"
+            <div id="map" class="border rounded tp-map tp-map-edit"
                  th:data-city="${plan.city}" th:data-lat="${plan.cityLatitude}" th:data-lon="${plan.cityLongitude}"
                  data-editing="true"></div>
             <p id="route-credit" class="small text-muted mt-2 mb-1" hidden>
@@ -42,7 +43,7 @@
 
         <div class="col-lg-5">
             <h2 class="h5 mb-1">Places</h2>
-            <p class="small text-muted mb-3">Drag a place to change its order or move it to another day.</p>
+            <p class="small text-muted mb-3">Drag a place, or use the ▲ ▼ buttons, to change its order or move it to another day.</p>
 
             <div th:each="entry : ${itemsByDay}" class="tp-day"
                  th:classappend="${'tp-color-' + ((entry.key - 1) % 7)}"
@@ -61,8 +62,14 @@
                             <div th:text="${item.name}">Place</div>
                             <div class="small text-muted" th:if="${item.note}" th:text="${item.note}">Note</div>
                         </div>
+                        <!-- ▲ ▼: move without dragging (touch screens can't drag). ▲ on a day's first place moves it
+                             to the end of the day before; ▼ on the last place moves it to the start of the next day. -->
+                        <div class="tp-move btn-group btn-group-sm" role="group" aria-label="Move place">
+                            <button type="button" class="btn btn-outline-secondary tp-move-up" title="Move up">▲</button>
+                            <button type="button" class="btn btn-outline-secondary tp-move-down" title="Move down">▼</button>
+                        </div>
                         <form th:action="@{/plans/{id}/items/{itemId}/delete(id=${plan.id}, itemId=${item.id})}"
-                              method="post" class="m-0">
+                              method="post" class="m-0 align-self-center">
                             <button class="btn btn-link btn-sm text-danger p-0" type="submit">Remove</button>
                         </form>
                     </div>
@@ -73,7 +80,7 @@
                 <div class="tp-day-dropzone mx-2 mb-2"></div>
             </div>
 
-            <div class="card card-body" id="add-item">
+            <div class="card card-body tp-add-item" id="add-item">
                 <h3 class="h6 mb-1">Add a place</h3>
                 <p class="small text-muted">Click an orange attraction on the map, or click anywhere on the map to mark your own spot.</p>
                 <form th:action="@{/plans/{id}/items(id=${plan.id})}" th:object="${itemForm}" method="post" novalidate>

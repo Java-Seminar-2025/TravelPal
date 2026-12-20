@@ -10,7 +10,7 @@
 <main class="container pb-5">
     <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
 
-    <div class="d-flex justify-content-between align-items-start mb-4">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3 mb-lg-4">
         <div>
             <h1 class="h3 mb-1" th:text="${plan.title}">Plan Title</h1>
             <p class="text-muted mb-0">
@@ -19,7 +19,7 @@
                 · Owner: <span th:text="${plan.owner.username}">user</span>
             </p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
             <form th:if="${plan.visibility.name() == 'PUBLIC'}" th:action="@{/plans/{id}/copy(id=${plan.id})}" method="post">
                 <button class="btn btn-outline-success btn-sm" type="submit">Copy Plan</button>
             </form>
@@ -34,20 +34,22 @@
     </div>
 
     <div class="row g-4">
-        <!-- Map: the plan's stops and walking routes, plus my location and check-ins (plan-location.js) -->
-        <div class="col-lg-7">
-            <div id="map" class="border rounded" style="height: 520px"
+        <!-- Map: the plan's stops and walking routes, plus my location and check-ins (plan-location.js).
+             On phones and tablets in portrait (below lg) this column sticks to the top of the screen, so the map
+             and the "nearest stop" line stay visible while you scroll through the stops (css/plan.css). -->
+        <div class="col-lg-7 tp-map-col">
+            <div id="map" class="border rounded tp-map"
                  th:data-city="${plan.city}" th:data-lat="${plan.cityLatitude}" th:data-lon="${plan.cityLongitude}"
                  data-editing="false" th:data-demo-location="${demoLocation}"></div>
-            <p id="route-credit" class="small text-muted mt-2 mb-1" hidden>
+            <p id="route-credit" class="small text-muted mt-2 mb-1 tp-route-credit" hidden>
                 Walking routes: <a href="https://routing.openstreetmap.de/" target="_blank" rel="noopener">FOSSGIS OSRM</a>,
                 OpenStreetMap data. Always check the way on site.
             </p>
-            <p id="map-status" class="small text-muted mb-0"></p>
+            <p id="map-status" class="small text-muted mb-0" aria-live="polite"></p>
         </div>
 
         <div class="col-lg-5">
-            <h2 class="h5 mb-2">Plan</h2>
+            <h2 class="h5 mb-2">Plan <span class="small text-muted fw-normal d-lg-none">· tap a stop to see it on the map</span></h2>
 
             <!-- My progress on this plan: updated live by plan-location.js when I check in at a stop -->
             <!-- Day N of M: only stops up to the current day can be checked in; midnight starts the next day -->

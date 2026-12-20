@@ -7,6 +7,9 @@
 // - The nearest stop you haven't visited yet is named under the map and highlighted in the plan list.
 // - Days: you are on one day of the plan ("Day 1 of 3"). Only stops of that day (or earlier ones) can be checked in.
 //   "Continue with day N today" unlocks the next day early; at your own midnight the next day starts by itself.
+// - Following a route on a phone: while GPS tracking is on, the map keeps you in the middle as you walk.
+//   Moving the map by hand pauses that; "⌖ Follow me" turns it back on. The screen is kept awake while tracking
+//   (where the browser allows it), so the map stays visible in your hand.
 (function () {
     const ctx = window.TravelPalMap;
     if (!ctx) {
@@ -29,20 +32,25 @@
     let userMarker = null;
     let zoneCircle = null;
     let centeredOnUser = false;
+    let following = false;    // GPS mode: keep the map centered on you as you move
+    let wakeLock = null;      // keeps the phone's screen on while tracking (Screen Wake Lock API)
 
     // ---- Buttons on the map (top right) ----
     let gpsButton = null;
     let demoButton = null;
     let nextStopButton = null;
+    let followButton = null;
 
     map.addControl(new (L.Control.extend({
         options: {position: 'topright'},
         onAdd() {
-            const box = L.DomUtil.create('div', 'd-flex flex-column align-items-end gap-1');
+            const box = L.DomUtil.create('div', 'd-flex flex-column align-items-end gap-1 tp-map-buttons');
             L.DomEvent.disableClickPropagation(box);
             if (navigator.geolocation) {
                 gpsButton = mapButton(box, '📍 My location', 'Follow my real location',
                     () => (mode === 'gps' ? stop() : startGps()));
+                followButton = mapButton(box, '⌖ Follow me', 'Keep the map centered on you again', followAgain);
+                followButton.hidden = true;
             }
             if (demoAllowed) {
                 demoButton = mapButton(box, '🧪 Demo location', 'Move your location by hand (testing / presentations)',
@@ -65,6 +73,8 @@
         setActive(gpsButton, true, '📍 Tracking…');
         setStatus('Requesting your location…');
         centeredOnUser = false;
+        following = true;
+        keepScreenOn();
         // watchPosition only calls us when the position changes, so every update is shown (none are skipped).
         watchId = navigator.geolocation.watchPosition(
             pos => showPosition(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy || 20),
@@ -75,6 +85,48 @@
             {enableHighAccuracy: true, maximumAge: 5000, timeout: 15000}
         );
     }
+
+    // You moved the map by hand (e.g. to look at the next stop): stop pulling it back to you until "⌖ Follow me".
+    map.on('dragstart', () => {
+        if (mode === 'gps' && following) {
+            following = false;
+            followButton.hidden = false;
+        }
+    });
+
+    function followAgain() {
+        following = true;
+        followButton.hidden = true;
+        if (userMarker) {
+            map.setView(userMarker.getLatLng(), Math.max(map.getZoom(), 16));
+        }
+    }
+
+    // Phones turn the screen off after a short while, which is annoying when you follow a route.
+    // The Screen Wake Lock API keeps it on while tracking. It needs HTTPS (or localhost); without it nothing happens.
+    async function keepScreenOn() {
+        if (!('wakeLock' in navigator) || wakeLock) {
+            return;
+        }
+        try {
+            wakeLock = await navigator.wakeLock.request('screen');
+            wakeLock.addEventListener('release', () => { wakeLock = null; });
+        } catch (e) {
+            wakeLock = null;   // not allowed right now (e.g. battery saver): the screen just behaves as usual
+        }
+    }
+
+    function letScreenSleep() {
+        wakeLock?.release();
+        wakeLock = null;
+    }
+
+    // The browser drops the wake lock when you switch apps; take it again when you come back to the page.
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && mode === 'gps') {
+            keepScreenOn();
+        }
+    });
 
     // ---- Demo location ----
 
@@ -91,7 +143,7 @@
         // Start where you were, or a bit away from the first stop, or in the middle of the map.
         const start = userMarker ? userMarker.getLatLng()
             : stops.length ? L.latLng(stops[0].lat - 0.0015, stops[0].lon - 0.0015)
-            : map.getCenter();
+                : map.getCenter();
         centeredOnUser = true;           // don't jump the map around in demo mode
         showPosition(start.lat, start.lng, 5);
         userMarker.dragging.enable();
@@ -136,6 +188,11 @@
             nextStopButton.hidden = true;
         }
         mode = null;
+        following = false;
+        if (followButton) {
+            followButton.hidden = true;
+        }
+        letScreenSleep();
         setActive(gpsButton, false, '📍 My location');
         setActive(demoButton, false, '🧪 Demo location');
     }
@@ -159,6 +216,8 @@
         if (!centeredOnUser) {
             map.setView([lat, lon], Math.max(map.getZoom(), 16));
             centeredOnUser = true;
+        } else if (mode === 'gps' && following) {
+            map.panTo([lat, lon]);   // walking: keep yourself in the middle of the map
         }
         describeNearestStop(lat, lon, accuracy);
     }

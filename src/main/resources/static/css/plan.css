@@ -169,3 +169,53 @@
 a.tp-step:hover { border-color: #0d6efd; color: #0d6efd; }
 .tp-step-current { background: #0d6efd; border-color: #0d6efd; color: #fff; }
 .tp-step-done { color: #198754; border-color: #198754; }
+
+/* ---- Plan map: size and phone layout ---- */
+.tp-map { height: 520px; }
+
+/* Phones and tablets in portrait: map on top, stops below. The map column sticks to the top of the screen
+   while you scroll the stops, so you always see the map and the "nearest stop" line while walking. */
+@media (max-width: 991.98px) {
+    .tp-map-col {
+        position: sticky;
+        top: 0;
+        z-index: 1020;            /* above the stop list; Leaflet's own layers stay inside this column */
+        background: var(--bs-light, #f8f9fa);
+        padding-top: .5rem;
+        padding-bottom: .5rem;
+        box-shadow: 0 6px 6px -6px rgba(0, 0, 0, .25);
+    }
+    .tp-map {
+        height: 50vh;             /* older browsers */
+        height: 50svh;            /* the part of the screen that stays visible when the address bar is shown */
+        min-height: 260px;
+    }
+    .tp-route-credit { font-size: .7rem; margin-top: .25rem !important; }
+    #map-status:not(:empty) { font-weight: 500; color: #212529 !important; }
+}
+/* Tablets in portrait have more height: a bigger map */
+@media (min-width: 768px) and (max-width: 991.98px) {
+    .tp-map { height: 55svh; }
+}
+
+/* Editing places: on phones and portrait tablets the map is not sticky (the "Add a place" form needs the room),
+   it is just a bit shorter. The ▲ ▼ move buttons sit on the right of each place. */
+@media (max-width: 991.98px) {
+    .tp-map.tp-map-edit { height: 45vh; height: 45svh; }
+}
+.tp-move { flex: none; align-self: center; }
+.tp-move .btn { line-height: 1; padding: .3rem .5rem; }
+
+/* Viewing a plan: a stop in the list can be tapped to show it on the map (plan-map.js) */
+.tp-stop-focusable { cursor: pointer; }
+.tp-stop-focusable:hover { background-color: #f8f9fa; }
+
+/* Touch screens: bigger buttons on the map and bigger rows in the stop list, easier to hit while walking */
+@media (pointer: coarse) {
+    .tp-map-buttons .btn {
+        padding: .5rem .8rem;
+        font-size: 1rem;
+    }
+    .tp-stop-row { padding: .65rem .75rem; }
+    .tp-move .btn { padding: .5rem .7rem; }
+}
