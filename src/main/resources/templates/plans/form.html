@@ -10,7 +10,7 @@
 
 <main class="container" style="max-width: 640px">
     <!-- Step 1 of 2: details. "Next" saves them and opens step 2, the places (plans/places.html). -->
-    <div class="tp-steps mb-2">
+    <div class="tp-steps flex-wrap mb-2">
         <span class="tp-step tp-step-current">1 · Details</span>
         <a th:if="${planId != null}" th:href="@{/plans/{id}/edit/places(id=${planId})}" class="tp-step">2 · Places</a>
         <span th:if="${planId == null}" class="tp-step">2 · Places</span>
@@ -55,7 +55,7 @@
             </select>
         </div>
 
-        <div class="d-flex justify-content-end gap-2">
+        <div class="d-flex justify-content-end flex-wrap gap-2">
             <a class="btn btn-outline-secondary" th:href="${planId == null} ? @{/plans} : @{/plans/{id}(id=${planId})}">Cancel</a>
             <button class="btn btn-primary" type="submit">Next: places →</button>
         </div>

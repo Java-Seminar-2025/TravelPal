@@ -308,6 +308,41 @@
 
         document.querySelectorAll('.plan-item[draggable="true"]').forEach(bindDraggableRow);
 
+        // ▲ ▼ buttons: the same reordering without dragging, for phones and tablets (touch screens can't drag).
+        // Moving past the start or end of a day moves the place into the day before or after.
+        const dayContainers = [...document.querySelectorAll('.tp-day .tp-day-items')];
+
+        function moveRow(row, direction) {
+            const container = row.closest('.tp-day-items');
+            const dayIndex = dayContainers.indexOf(container);
+            const sibling = direction < 0 ? row.previousElementSibling : row.nextElementSibling;
+            if (sibling && sibling.classList.contains('plan-item')) {
+                direction < 0 ? sibling.before(row) : sibling.after(row);
+            } else if (direction < 0 && dayIndex > 0) {
+                const previousDay = dayContainers[dayIndex - 1];
+                const emptyNote = previousDay.querySelector('.tp-empty-day');
+                emptyNote ? emptyNote.before(row) : previousDay.append(row);   // end of the day before
+            } else if (direction > 0 && dayIndex < dayContainers.length - 1) {
+                dayContainers[dayIndex + 1].prepend(row);                       // start of the next day
+            } else {
+                return;   // already the very first / very last place of the plan
+            }
+            document.querySelectorAll('.tp-move button').forEach(b => { b.disabled = true; });   // until the page reloads
+            persistOrderForPlan();
+        }
+
+        document.querySelectorAll('.plan-item').forEach(row => {
+            row.querySelector('.tp-move-up')?.addEventListener('click', () => moveRow(row, -1));
+            row.querySelector('.tp-move-down')?.addEventListener('click', () => moveRow(row, 1));
+        });
+
+        // Nothing to move to before the plan's first place or after its last one.
+        const allRows = [...document.querySelectorAll('.tp-day-items .plan-item')];
+        if (allRows.length) {
+            allRows[0].querySelector('.tp-move-up')?.setAttribute('disabled', '');
+            allRows[allRows.length - 1].querySelector('.tp-move-down')?.setAttribute('disabled', '');
+        }
+
         document.querySelectorAll('.tp-day').forEach(dayCard => {
             const itemsContainer = dayCard.querySelector('.tp-day-items');
 

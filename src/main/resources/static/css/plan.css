@@ -198,6 +198,14 @@ a.tp-step:hover { border-color: #0d6efd; color: #0d6efd; }
     .tp-map { height: 55svh; }
 }
 
+/* Editing places: on phones and portrait tablets the map is not sticky (the "Add a place" form needs the room),
+   it is just a bit shorter. The ▲ ▼ move buttons sit on the right of each place. */
+@media (max-width: 991.98px) {
+    .tp-map.tp-map-edit { height: 45vh; height: 45svh; }
+}
+.tp-move { flex: none; align-self: center; }
+.tp-move .btn { line-height: 1; padding: .3rem .5rem; }
+
 /* Viewing a plan: a stop in the list can be tapped to show it on the map (plan-map.js) */
 .tp-stop-focusable { cursor: pointer; }
 .tp-stop-focusable:hover { background-color: #f8f9fa; }
@@ -209,4 +217,5 @@ a.tp-step:hover { border-color: #0d6efd; color: #0d6efd; }
         font-size: 1rem;
     }
     .tp-stop-row { padding: .65rem .75rem; }
+    .tp-move .btn { padding: .5rem .7rem; }
 }
