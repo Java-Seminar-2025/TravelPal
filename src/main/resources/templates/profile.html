@@ -41,15 +41,15 @@
                 </div>
             </div>
 
-            <!-- Sažetak napretka: 2 reda po 2 prozorčića -->
+            <!-- Sažetak napretka: 2 reda po 2 prozorčića (na tabletu, md, sva 4 u jednom redu) -->
             <div class="row g-2 mb-4">
-                <div class="col-6">
+                <div class="col-6 col-md-3 col-lg-6">
                     <div class="card card-body text-center py-3 h-100">
                         <div class="small text-muted">Total XP</div>
                         <div class="h5 mb-0" th:text="${levelProgress != null ? levelProgress.xp : 0}">0</div>
                     </div>
                 </div>
-                <div class="col-6">
+                <div class="col-6 col-md-3 col-lg-6">
                     <div class="card card-body text-center py-3 h-100">
                         <div class="small text-muted">Badges</div>
                         <div class="h5 mb-0"
@@ -58,13 +58,13 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-6">
+                <div class="col-6 col-md-3 col-lg-6">
                     <div class="card card-body text-center py-3 h-100">
                         <div class="small text-muted">Plans</div>
                         <div class="h5 mb-0" th:text="${plansCount != null ? plansCount : 0}">0</div>
                     </div>
                 </div>
-                <div class="col-6">
+                <div class="col-6 col-md-3 col-lg-6">
                     <div class="card card-body text-center py-3 h-100">
                         <div class="small text-muted">Cities</div>
                         <div class="h5 mb-0" th:text="${distinctCitiesCount != null ? distinctCitiesCount : 0}">0</div>
@@ -85,7 +85,7 @@
                             <div class="card-body d-flex align-items-start gap-3">
                                 <div class="fs-3" th:text="${badge.icon}">🏅</div>
                                 <div class="flex-grow-1">
-                                    <div class="d-flex justify-content-between align-items-center gap-2">
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                                         <strong th:text="${badge.title}">Badge Title</strong>
                                         <span th:if="${badge.unlocked}" class="badge text-bg-success">Unlocked</span>
                                         <span th:unless="${badge.unlocked}" class="badge text-bg-secondary">Locked</span>
@@ -113,7 +113,7 @@
                             <tr>
                                 <th style="width: 60px;">#</th>
                                 <th>Traveler</th>
-                                <th>Level</th>
+                                <th>Level</th><!-- on phones only "Lv. N", the title is hidden to save room -->
                                 <th class="text-end">XP</th>
                             </tr>
                             </thead>
@@ -125,7 +125,10 @@
                                     <span th:text="${entry.username}">user</span>
                                     <span th:if="${entry.currentUser}" class="badge text-bg-primary ms-1">You</span>
                                 </td>
-                                <td th:text="${'Lv. ' + entry.level + ' · ' + entry.title}">Lv. 1 · Daytripper</td>
+                                <td class="text-nowrap">
+                                    <span th:text="${'Lv. ' + entry.level}">Lv. 1</span><span class="d-none d-sm-inline"
+                                                                                              th:text="${' · ' + entry.title}"> · Daytripper</span>
+                                </td>
                                 <td class="text-end" th:text="${entry.xp}">0</td>
                             </tr>
                             </tbody>
@@ -139,7 +142,7 @@
                 <h2 class="h5 mb-3">Recent Activity</h2>
                 <div class="card">
                     <ul class="list-group list-group-flush" th:if="${!activities.isEmpty()}">
-                        <li class="list-group-item d-flex justify-content-between align-items-center"
+                        <li class="list-group-item d-flex justify-content-between align-items-center gap-2"
                             th:each="act : ${activities}">
                             <div>
                                 <div th:text="${act.description}">Activity description</div>
@@ -149,7 +152,7 @@
                                 </div>
                             </div>
                             <span th:if="${act.xpDelta > 0}"
-                                  class="badge text-bg-success"
+                                  class="badge text-bg-success flex-shrink-0"
                                   th:text="${'+' + act.xpDelta + ' XP'}">+20 XP</span>
                         </li>
                     </ul>

@@ -44,3 +44,6 @@
 
 /* Long words (city names, place names) wrap instead of pushing the page sideways */
 h1, h2, h3, .card-title { overflow-wrap: anywhere; }
+
+/* Long unbroken text (emails, usernames) in narrow table cells breaks onto the next line */
+.tp-break { overflow-wrap: anywhere; }
