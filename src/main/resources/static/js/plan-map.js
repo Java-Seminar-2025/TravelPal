@@ -65,6 +65,18 @@
             .bindTooltip(`Day ${stop.day} · ${stop.order}. ${escapeHtml(stop.name)}`);
     });
 
+    // Viewing a plan: tap a stop in the list to see it on the map. On phones the map stays at the top of the
+    // screen while you scroll the list (css/plan.css), so the stop shows up right away.
+    if (!editing) {
+        stops.forEach(stop => {
+            stop.element.classList.add('tp-stop-focusable');
+            stop.element.addEventListener('click', () => {
+                map.setView([stop.lat, stop.lon], Math.max(map.getZoom(), 17));
+                stop.marker.openTooltip();
+            });
+        });
+    }
+
     // Where to look: the stops if there are any, otherwise the city chosen for the plan.
     // Done again once the page has fully loaded, in case the map's size changed while styles were loading.
     function frameMap() {
