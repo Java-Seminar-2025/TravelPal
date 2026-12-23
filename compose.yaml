@@ -28,6 +28,7 @@ services:
       API_MOCK: ${API_MOCK:-true}
       TRIPADVISOR_API_KEY: ${TRIPADVISOR_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
     ports:
       - "8080:8080"
 volumes:

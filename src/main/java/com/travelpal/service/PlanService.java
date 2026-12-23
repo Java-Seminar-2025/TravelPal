@@ -12,6 +12,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -215,6 +216,9 @@ public class PlanService {
             itemCopy.setDayNumber(srcItem.getDayNumber());
             itemCopy.setOrderIndex(srcItem.getOrderIndex());
             itemCopy.setNote(srcItem.getNote());
+            itemCopy.setAiDescription(srcItem.getAiDescription());   // a copy reuses the descriptions: no new AI calls
+            itemCopy.setAiDescriptionModel(srcItem.getAiDescriptionModel());
+            itemCopy.setAiDescriptionCreatedAt(srcItem.getAiDescriptionCreatedAt());
             copy.getPlanItems().add(itemCopy);
         }
 
@@ -261,6 +265,21 @@ public class PlanService {
     /** Ownership is checked by user id, never by name or by anything the browser sends. */
     private boolean isOwnerOrAdmin(Plan plan, User user) {
         return plan.getOwner().getId().equals(user.getId()) || user.getRole() == User.Role.ADMIN;
+    }
+
+    /**
+     * Saves a stop's AI description (PlaceDescriptionService). The caller has already checked that the user may
+     * view the plan; descriptions are shared by everyone who views it, so no owner check here.
+     */
+    @Transactional
+    public void saveAiDescription(UUID planId, UUID itemId, String description, String model) {
+        PlanItem item = findPlan(planId).getPlanItems().stream()
+                .filter(i -> i.getId().equals(itemId))
+                .findFirst()
+                .orElseThrow(() -> new NoSuchElementException("Stop " + itemId + " is not part of plan " + planId));
+        item.setAiDescription(description);
+        item.setAiDescriptionModel(model);
+        item.setAiDescriptionCreatedAt(LocalDateTime.now());
     }
 
     private Plan findPlan(UUID planId) {
