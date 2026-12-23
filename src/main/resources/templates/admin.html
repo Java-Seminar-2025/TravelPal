@@ -5,16 +5,28 @@
 <nav th:replace="~{fragments :: navbar}"></nav>
 <main class="container">
     <h1 class="h3 mb-3">Users</h1>
+    <!-- Phones: the email moves under the username and "Joined" is hidden, so the table fits without scrolling sideways -->
     <div class="table-responsive">
-        <table class="table table-sm bg-white border">
-            <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>XP</th><th>Joined</th></tr></thead>
+        <table class="table table-sm bg-white border align-middle">
+            <thead>
+            <tr>
+                <th>Username</th>
+                <th class="d-none d-md-table-cell">Email</th>
+                <th>Role</th>
+                <th class="text-end text-md-start">XP</th>
+                <th class="d-none d-sm-table-cell">Joined</th>
+            </tr>
+            </thead>
             <tbody>
             <tr th:each="u : ${users}">
-                <td th:text="${u.username}">name</td>
-                <td th:text="${u.email}">mail</td>
+                <td class="tp-break">
+                    <div th:text="${u.username}">name</div>
+                    <div class="small text-muted d-md-none" th:text="${u.email}">mail</div>
+                </td>
+                <td class="d-none d-md-table-cell" th:text="${u.email}">mail</td>
                 <td th:text="${u.role}">USER</td>
-                <td th:text="${u.xp}">0</td>
-                <td th:text="${#temporals.format(u.createdAt, 'yyyy-MM-dd HH:mm')}">date</td>
+                <td class="text-end text-md-start" th:text="${u.xp}">0</td>
+                <td class="d-none d-sm-table-cell text-nowrap" th:text="${#temporals.format(u.createdAt, 'yyyy-MM-dd HH:mm')}">date</td>
             </tr>
             </tbody>
         </table>

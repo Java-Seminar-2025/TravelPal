@@ -5,8 +5,26 @@
 <nav th:replace="~{fragments :: navbar}"></nav>
 
 <main class="container">
-    <div class="card card-body mb-4" th:if="${levelProgress != null}">...</div>
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <!-- Level card: level, title, XP and progress to the next level (same data as on the profile page) -->
+    <div class="card card-body mb-4" th:if="${levelProgress != null}">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <div>
+                <span class="badge text-bg-primary me-2" th:text="${'Level ' + levelProgress.level}">Level 1</span>
+                <strong th:text="${levelProgress.title}">Daytripper</strong>
+            </div>
+            <a class="small text-decoration-none" th:href="@{/profile}"
+               th:text="${levelProgress.xp + ' XP · badges →'}">0 XP · badges →</a>
+        </div>
+        <div class="progress mb-1" style="height: 8px;" role="progressbar" aria-label="Progress to next level"
+             th:attr="aria-valuenow=${levelProgress.progressPercent}" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar" th:style="${'width: ' + levelProgress.progressPercent + '%'}"></div>
+        </div>
+        <div class="small text-muted"
+             th:text="${levelProgress.xpIntoLevel + ' / ' + levelProgress.xpNeededForNextLevel + ' XP to level ' + (levelProgress.level + 1)}">
+            0 / 200 XP to level 2
+        </div>
+    </div>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <h1 class="h3 m-0">Travel Plans</h1>
         <a class="btn btn-primary" th:href="@{/plans/new}">+ New Plan</a>
     </div>
@@ -15,7 +33,7 @@
 
     <h2 class="h5 mb-3">My Plans</h2>
     <div class="row g-3 mb-5" th:if="${!#lists.isEmpty(myPlans)}">
-        <div class="col-md-4" th:each="plan : ${myPlans}">
+        <div class="col-sm-6 col-lg-4" th:each="plan : ${myPlans}">
             <div class="card h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-start">
@@ -32,16 +50,16 @@
     </div>
     <p class="text-muted mb-5" th:if="${#lists.isEmpty(myPlans)}">You don't have any plans yet.</p>
 
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <h2 class="h5 m-0">Public Plans</h2>
-        <form th:action="@{/plans}" method="get" class="d-flex gap-2">
+        <form th:action="@{/plans}" method="get" class="d-flex gap-2 tp-filter">
             <input type="text" name="city" th:value="${cityFilter}" class="form-control form-control-sm" placeholder="Filter by city">
             <button class="btn btn-sm btn-outline-secondary" type="submit">Filter</button>
         </form>
     </div>
 
     <div class="row g-3" th:if="${!#lists.isEmpty(publicPlans)}">
-        <div class="col-md-4" th:each="plan : ${publicPlans}">
+        <div class="col-sm-6 col-lg-4" th:each="plan : ${publicPlans}">
             <div class="card h-100">
                 <div class="card-body">
                     <h3 class="h6 card-title" th:text="${plan.title}">Title</h3>

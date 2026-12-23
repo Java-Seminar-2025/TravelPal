@@ -1,6 +1,6 @@
 // "About this place" on the plan page (loaded after plan-map.js, uses window.TravelPalMap).
 // Clicking a stop's ⓘ button in the plan list, its numbered dot in the list, or its dot on the map opens a panel
-// that covers the map, with:
+// that covers the map (tapping the rest of the row shows the stop on the map instead, see plan-map.js), with:
 // - a short AI-written description (GET /api/plans/{id}/items/{itemId}/description, Gemini; demo text without a key)
 // - a few photos from Wikimedia Commons (GET /api/plans/{id}/items/{itemId}/photos), each linking to its Commons page
 // Nothing opens by itself: the traveller decides when to read it. ✕ or Esc closes the panel.
@@ -24,9 +24,15 @@
 
     // ---- Opening and closing ----
 
+    // The rest of a stop's row shows the stop on the map (plan-map.js), so that closes the panel; the ⓘ button and
+    // the dot don't pass their click on to the row (otherwise the panel would close again right away).
     ctx.stops.forEach(stop => {
-        stop.element.querySelector('.tp-info-btn')?.addEventListener('click', () => open(stop));
-        stop.element.querySelector('.tp-stop')?.addEventListener('click', () => open(stop));
+        [stop.element.querySelector('.tp-info-btn'), stop.element.querySelector('.tp-stop')].forEach(el =>
+            el?.addEventListener('click', e => {
+                e.stopPropagation();
+                open(stop);
+            }));
+        stop.element.addEventListener('click', close);
         stop.marker.on('click', () => open(stop));
     });
     document.getElementById('place-info-close').addEventListener('click', close);
@@ -42,9 +48,9 @@
         subtitle.textContent = `Day ${stop.day} · stop ${stop.order}` + (stop.visited ? ' · visited ✓' : '');
         panel.hidden = false;
         panel.querySelector('.tp-info-body').scrollTop = 0;
-        if (window.matchMedia('(max-width: 991px)').matches) {
-            panel.scrollIntoView({behavior: 'smooth', block: 'start'});   // on phones the list is under the map
-        }
+        // Behind the panel, show the stop on the map: closing the panel then shows where it is.
+        // (On phones the map stays at the top of the screen, so the panel is always in view.)
+        ctx.map.setView([stop.lat, stop.lon], Math.max(ctx.map.getZoom(), 17));
         loadDescription(stop);
         loadPhotos(stop);
     }
